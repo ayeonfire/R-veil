@@ -49,6 +49,7 @@ class AlarmService : Service() {
         val canSnooze: Boolean,
         val snoozeMinutes: Int,
         val musicUrl: String?,
+        val musicAtRing: Boolean = false,
         val preview: Boolean,
     )
 
@@ -91,6 +92,8 @@ class AlarmService : Service() {
     private var vibrationOnlyFallback = false
     private var focusRequest: AudioFocusRequest? = null
     private var restoreAlarmVolume: Int? = null
+    private var musicTakeover = false
+    private var musicKeyTried = false
 
     private val alarmAttributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -138,6 +141,7 @@ class AlarmService : Service() {
             canSnooze = SnoozePolicy.canSnooze(alarm, count),
             snoozeMinutes = alarm.snoozeMinutes,
             musicUrl = alarm.musicAppUrl,
+            musicAtRing = alarm.musicAtRing,
             preview = preview,
         )
         startForegroundCompat()
@@ -222,6 +226,7 @@ class AlarmService : Service() {
 
     private fun playCurrentCandidate() {
         releasePlayer()
+        if (musicTakeover) return
         while (candidateIndex < candidates.size) {
             val uri = candidates[candidateIndex]
             val useClip = candidateIndex == 0 && alarm.sound == SoundSource.FILE &&
@@ -300,8 +305,24 @@ class AlarmService : Service() {
                     }
                 }
             }
-            if (alarm.vibration == VibrationMode.SYNC) updateVibration(level)
+            if (alarm.musicAtRing && !musicTakeover) checkMusic(SystemClock.elapsedRealtime() - startedAt)
+            if (alarm.vibration == VibrationMode.SYNC && !musicTakeover) updateVibration(level)
             handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    /** Mode « playlist dès la sonnerie » : dès que la musique joue, on coupe notre sonnerie de secours. */
+    private fun checkMusic(elapsed: Long) {
+        val am = getSystemService(AudioManager::class.java)
+        if (elapsed > 3_000 && am.isMusicActive) {
+            musicTakeover = true
+            releasePlayer()
+            runCatching { vibrator?.cancel() }
+            return
+        }
+        if (elapsed > 9_000 && !musicKeyTried) {
+            musicKeyTried = true
+            MusicLauncher.mediaKey(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
         }
     }
 
@@ -351,6 +372,9 @@ class AlarmService : Service() {
 
     private fun stopRinging() {
         handler.removeCallbacksAndMessages(null)
+        if (musicTakeover) MusicLauncher.mediaKey(this, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+        musicTakeover = false
+        musicKeyTried = false
         releasePlayer()
         runCatching { vibrator?.cancel() }
         val am = getSystemService(AudioManager::class.java)

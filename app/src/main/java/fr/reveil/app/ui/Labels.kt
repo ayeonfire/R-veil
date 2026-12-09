@@ -54,6 +54,12 @@ fun VibrationPattern.label() = when (this) {
     VibrationPattern.LONG -> "Longue"
 }
 
+fun fr.reveil.app.model.CalendarMode.label() = when (this) {
+    fr.reveil.app.model.CalendarMode.IGNORE -> "Ignoré"
+    fr.reveil.app.model.CalendarMode.KEYWORDS -> "Mots-clés"
+    fr.reveil.app.model.CalendarMode.ALL -> "Tous les événements"
+}
+
 fun ThemeMode.label() = when (this) {
     ThemeMode.SYSTEM -> "Automatique"
     ThemeMode.LIGHT -> "Clair"

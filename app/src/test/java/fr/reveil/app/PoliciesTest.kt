@@ -80,3 +80,15 @@ class PoliciesTest {
         assertEquals(ScheduleMode.WEEKLY, d.alarms[0].mode)
     }
 }
+
+class CalendarExceptionsTest {
+    private val zone = java.time.ZoneId.of("Europe/Paris")
+    @Test fun calendar_skip_blocks_alarm_unless_opted_out() {
+        val a = Alarm(1, weekDays = (1..7).toSet(), minuteOfDay = 390)
+        val d = AppData(alarms = listOf(a), calendarSkips = listOf(CalendarSkip("2026-12-09", "Congé")))
+        val now = java.time.ZonedDateTime.of(2026, 12, 8, 7, 0, 0, 0, zone)
+        assertEquals(10, fr.reveil.app.domain.NextOccurrence.nextForAlarm(a, d, now)!!.dayOfMonth)
+        val free = a.copy(followCalendar = false)
+        assertEquals(9, fr.reveil.app.domain.NextOccurrence.nextForAlarm(free, d.copy(alarms = listOf(free)), now)!!.dayOfMonth)
+    }
+}

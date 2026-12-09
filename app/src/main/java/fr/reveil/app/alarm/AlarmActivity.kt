@@ -52,6 +52,7 @@ import java.time.format.DateTimeFormatter
 /** Écran de réveil plein écran, affiché par-dessus l'écran verrouillé. Volontairement sans animation. */
 class AlarmActivity : ComponentActivity() {
     private val keepOpen = mutableStateOf(false)
+    private var musicLaunched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,6 +65,14 @@ class AlarmActivity : ComponentActivity() {
                 val st by AlarmService.state.collectAsStateWithLifecycle()
                 val waiting by keepOpen
                 LaunchedEffect(st, waiting) { if (st == null && !waiting) finish() }
+                LaunchedEffect(st?.alarmId) {
+                    val s = st
+                    val url = s?.musicUrl?.trim()
+                    if (s != null && s.musicAtRing && !url.isNullOrEmpty() && !musicLaunched) {
+                        musicLaunched = true
+                        MusicLauncher.launch(this@AlarmActivity, url)
+                    }
+                }
                 BackHandler { /* l'alarme doit être arrêtée explicitement */ }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     st?.let { s ->
@@ -80,17 +89,16 @@ class AlarmActivity : ComponentActivity() {
 
     private fun stop(s: AlarmService.RingState) {
         val url = s.musicUrl?.trim()
-        if (!url.isNullOrEmpty()) keepOpen.value = true
+        val openAfter = !s.musicAtRing && !url.isNullOrEmpty()
+        if (openAfter) keepOpen.value = true
         AlarmService.send(this, AlarmService.ACTION_DISMISS)
-        if (!url.isNullOrEmpty()) openMusic(url)
+        if (openAfter && url != null) openMusic(url)
     }
 
     /** Ouvre la playlist APRÈS l'arrêt, une fois le téléphone déverrouillé. Jamais utilisé comme sonnerie. */
     private fun openMusic(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val launch = {
-            runCatching { startActivity(intent) }
-                .onFailure { Toast.makeText(this, "Impossible d'ouvrir la playlist", Toast.LENGTH_LONG).show() }
+            if (!MusicLauncher.launch(this, url)) Toast.makeText(this, "Impossible d'ouvrir la playlist", Toast.LENGTH_LONG).show()
             keepOpen.value = false
         }
         val km = getSystemService(KeyguardManager::class.java)

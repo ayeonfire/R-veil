@@ -28,6 +28,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import fr.reveil.app.data.CalendarSync
+import fr.reveil.app.model.CalendarMode
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import java.text.DateFormat
+import java.util.Date
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -82,6 +89,8 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 ToggleRow("Notification « prochain réveil »", s.showNextAlarmNotification,
                     subtitle = "Discrète, avec compte à rebours géré par le système") { v -> vm.updateSettings { it.copy(showNextAlarmNotification = v) } }
             }
+            CalendarGroup(data, vm)
+            MusicGroup(data, vm)
             Group("Autorisations") {
                 PermRow("Notifications", perms.notifications, "Indispensables à l'affichage du réveil.") { SystemScreens.open(ctx, SystemScreens.notifications(ctx)) }
                 if (Build.VERSION.SDK_INT in 31..32) PermRow("Alarmes exactes", perms.exactAlarms, "Pour sonner à la seconde près.") { SystemScreens.open(ctx, SystemScreens.exactAlarms(ctx)) }
@@ -140,5 +149,70 @@ private fun PermRow(title: String, ok: Boolean, detail: String, onFix: () -> Uni
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (!ok) TextButton(onClick = onFix) { Text("Autoriser") }
+    }
+}
+
+@Composable
+private fun CalendarGroup(data: AppData, vm: MainViewModel) {
+    val ctx = LocalContext.current
+    val s = data.settings
+    var granted by remember { mutableStateOf(CalendarSync.hasPermission(ctx)) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
+        if (ok) vm.refreshCalendar()
+    }
+    val calendars = remember(granted, s.calendarSyncEnabled) {
+        if (granted && s.calendarSyncEnabled) CalendarSync.listCalendars(ctx) else emptyList()
+    }
+    var keywords by remember(s.calendarKeywords) { mutableStateOf(s.calendarKeywords) }
+    LaunchedEffect(keywords) {
+        if (keywords != s.calendarKeywords) {
+            delay(800)
+            vm.updateSettings { it.copy(calendarKeywords = keywords) }
+            vm.refreshCalendar()
+        }
+    }
+    Group("Agenda (Google Agenda)") {
+        ToggleRow(
+            "Ne pas sonner les jours marqués dans l'agenda", s.calendarSyncEnabled,
+            subtitle = "Lit l'agenda synchronisé sur le téléphone, sans Internet au moment du réveil.",
+        ) { on ->
+            vm.updateSettings { it.copy(calendarSyncEnabled = on) }
+            if (on) { if (granted) vm.refreshCalendar() else launcher.launch(android.Manifest.permission.READ_CALENDAR) }
+        }
+        if (!s.calendarSyncEnabled) return@Group
+        if (!granted) {
+            Button(onClick = { launcher.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Autoriser la lecture de l'agenda") }
+            return@Group
+        }
+        Text("Pour chaque agenda : « Mots-clés » = seuls les événements dont le titre contient un mot ci-dessous ; " +
+            "« Tous les événements » = chaque événement de cet agenda (ex. un agenda « Absent »).", style = MaterialTheme.typography.bodySmall)
+        if (calendars.isEmpty()) Text("Aucun agenda trouvé. Vérifiez que Google Agenda est synchronisé.")
+        calendars.forEach { c ->
+            Text("${c.name} (${c.account})", style = MaterialTheme.typography.bodyMedium)
+            ChipRow(CalendarMode.entries, s.calendarModes[c.id] ?: CalendarMode.IGNORE, { it.label() }) { m ->
+                vm.updateSettings { it.copy(calendarModes = it.calendarModes + (c.id to m)) }
+                vm.refreshCalendar()
+            }
+        }
+        OutlinedTextField(keywords, { keywords = it }, label = { Text("Mots-clés (séparés par des virgules)") }, modifier = Modifier.fillMaxWidth())
+        val synced = if (data.calendarSyncedAt > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(data.calendarSyncedAt)) else "jamais"
+        Text("Dernière lecture : $synced · ${data.calendarSkips.size} jour(s) sans réveil sur 120 jours", style = MaterialTheme.typography.bodySmall)
+        data.calendarSkips.take(6).forEach { Text("• ${it.date} — ${it.title}", style = MaterialTheme.typography.bodySmall) }
+        OutlinedButton(onClick = { vm.refreshCalendar() }) { Text("Actualiser maintenant") }
+    }
+}
+
+@Composable
+private fun MusicGroup(data: AppData, vm: MainViewModel) {
+    var pkg by remember(data.settings.musicPackage) { mutableStateOf(data.settings.musicPackage) }
+    LaunchedEffect(pkg) {
+        if (pkg != data.settings.musicPackage) { delay(800); vm.updateSettings { it.copy(musicPackage = pkg.trim()) } }
+    }
+    Group("Application musicale") {
+        OutlinedTextField(pkg, { pkg = it }, label = { Text("Package (vide = automatique)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        Text("Automatique : YouTube Music ReVanced (app.revanced.android.apps.youtube.music), sinon YouTube Music officielle. " +
+            "Si votre ReVanced a un autre nom de package, saisissez-le ici. Dans les réglages Android de ReVanced, " +
+            "activez « Ouvrir par défaut » pour les liens music.youtube.com.", style = MaterialTheme.typography.bodySmall)
     }
 }

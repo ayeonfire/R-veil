@@ -30,6 +30,9 @@ enum class VibrationPattern(val timings: LongArray) {
 enum class ExceptionKind { SKIP, FORCE }
 
 @Serializable
+enum class CalendarMode { IGNORE, KEYWORDS, ALL }
+
+@Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Serializable
@@ -78,6 +81,10 @@ data class Alarm(
     val vibration: VibrationMode = VibrationMode.ON,
     val vibrationPattern: VibrationPattern = VibrationPattern.STANDARD,
     val musicAppUrl: String? = null,
+    /** true = ouvrir la playlist dès la sonnerie ; false = après l'arrêt. */
+    val musicAtRing: Boolean = false,
+    /** Respecter les jours sans réveil issus de l'agenda. */
+    val followCalendar: Boolean = true,
 )
 
 @Serializable
@@ -103,7 +110,16 @@ data class AppSettings(
     /** 0 = jamais. */
     val autoStopMinutes: Int = 10,
     val showNextAlarmNotification: Boolean = true,
+    val calendarSyncEnabled: Boolean = false,
+    /** Mode par identifiant d'agenda Android (absent = ignoré). */
+    val calendarModes: Map<Long, CalendarMode> = emptyMap(),
+    val calendarKeywords: String = "congé, conge, férié, absent, vacances",
+    /** Package de l'application musicale ; vide = détection automatique (ReVanced puis officielle). */
+    val musicPackage: String = "",
 )
+
+@Serializable
+data class CalendarSkip(val date: String, val title: String)
 
 @Serializable
 data class AppData(
@@ -114,6 +130,9 @@ data class AppData(
     val snoozes: List<Snooze> = emptyList(),
     /** Anti-doublon : dernière occurrence déclenchée (epoch ms) par alarme. */
     val lastFired: Map<Int, Long> = emptyMap(),
+    /** Cache des jours sans réveil lus dans l'agenda (relu à l'ouverture et avant chaque sonnerie). */
+    val calendarSkips: List<CalendarSkip> = emptyList(),
+    val calendarSyncedAt: Long = 0,
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlarmScheduler.rescheduleAll(this) // auto-réparation à chaque ouverture
+        vm.refreshCalendar()
         setContent {
             val data by vm.data.collectAsStateWithLifecycle()
             val dark = isDark(data.settings.theme)
@@ -80,6 +81,7 @@ private fun App(vm: MainViewModel, data: AppData) {
                     onDelete = { vm.delete(it); route = "list" },
                     onBack = { route = "list" },
                     onPreview = vm::preview,
+                    onDuplicate = { vm.duplicate(it); route = "list" },
                 )
             }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })

@@ -7,6 +7,7 @@ import fr.reveil.app.ReveilApp
 import fr.reveil.app.alarm.AlarmScheduler
 import fr.reveil.app.alarm.AlarmService
 import fr.reveil.app.data.AudioFiles
+import fr.reveil.app.data.CalendarSync
 import fr.reveil.app.data.ConfigCodec
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.model.Alarm
@@ -36,6 +37,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             d.copy(alarms = list, snoozes = if (a.enabled) d.snoozes else d.snoozes.filter { it.alarmId != a.id })
         }
         AudioFiles.cleanup(ctx, data.value)
+    }
+
+    fun duplicate(a: Alarm) {
+        val copy = a.copy(id = newAlarm().id, label = (a.label.ifBlank { "Alarme" } + " (copie)").take(40), enabled = true)
+        save(copy)
+    }
+
+    /** Relit l'agenda en arrière-plan puis reprogramme. */
+    fun refreshCalendar() {
+        val c = ctx
+        Thread { if (CalendarSync.refresh(c)) AlarmScheduler.rescheduleAll(c) }.start()
     }
 
     fun setEnabled(id: Int, enabled: Boolean) {

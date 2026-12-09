@@ -4,8 +4,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import fr.reveil.app.data.CalendarSync
+import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.exceptionsFor
 import fr.reveil.app.model.ScheduleMode
 import fr.reveil.app.reveil
+import java.time.Instant
+import java.time.ZoneId
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -14,10 +19,11 @@ class AlarmReceiver : BroadcastReceiver() {
         val store = context.reveil.store
         when (intent.action) {
             AlarmScheduler.ACTION_FIRE -> {
-                // 1) Sonner immédiatement, 2) seulement ensuite mettre à jour l'état.
-                AlarmService.start(context, id, snoozeCount = 0)
-                if (id == AlarmScheduler.TEST_ID) return
                 val occurrence = intent.getLongExtra(AlarmScheduler.EXTRA_OCCURRENCE, System.currentTimeMillis())
+                // Dernière vérification de l'agenda (congé ajouté tardivement). En cas de doute : on sonne.
+                val skip = id != AlarmScheduler.TEST_ID && skippedByCalendar(context, id, occurrence)
+                if (!skip) AlarmService.start(context, id, snoozeCount = 0)
+                if (id == AlarmScheduler.TEST_ID) return
                 store.update { d ->
                     d.copy(
                         lastFired = d.lastFired + (id to occurrence),
@@ -38,12 +44,30 @@ class AlarmReceiver : BroadcastReceiver() {
             else -> Log.w("AlarmReceiver", "Action inconnue ${intent.action}")
         }
     }
+
+    private fun skippedByCalendar(ctx: Context, id: Int, occurrence: Long): Boolean = try {
+        if (!ctx.reveil.store.data.value.settings.calendarSyncEnabled) false
+        else {
+            CalendarSync.refresh(ctx)
+            val data = ctx.reveil.store.data.value
+            val a = data.alarms.firstOrNull { it.id == id }
+            if (a == null || !a.followCalendar) false
+            else {
+                val date = Instant.ofEpochMilli(occurrence).atZone(ZoneId.systemDefault()).toLocalDate()
+                NextOccurrence.occurrenceTime(a, date, data.settings.region, data.exceptionsFor(a)) == null
+            }
+        }
+    } catch (e: Exception) {
+        Log.w("AlarmReceiver", "Vérification agenda impossible, l'alarme sonne", e)
+        false
+    }
 }
 
 /** Redémarrage, mise à jour de l'app, changement d'heure ou de fuseau : tout est reprogrammé. */
 class SystemEventsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.i("SystemEvents", "Reprogrammation après ${intent.action}")
+        runCatching { CalendarSync.refresh(context) }
         AlarmScheduler.rescheduleAll(context)
     }
 }

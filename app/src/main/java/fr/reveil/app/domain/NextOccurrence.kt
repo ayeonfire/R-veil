@@ -90,7 +90,7 @@ object NextOccurrence {
         val last = data.lastFired[a.id]
         val from = if (last != null && last > now.toInstant().toEpochMilli())
             ZonedDateTime.ofInstant(Instant.ofEpochMilli(last), now.zone) else now
-        return next(a, from, data.settings.region, data.exceptions)
+        return next(a, from, data.settings.region, data.exceptionsFor(a))
     }
 
     data class Upcoming(val at: ZonedDateTime, val alarmId: Int, val label: String, val snoozed: Boolean)

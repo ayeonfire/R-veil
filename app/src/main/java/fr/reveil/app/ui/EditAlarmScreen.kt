@@ -67,6 +67,7 @@ import fr.reveil.app.domain.DataValidator
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.domain.SnoozePolicy
+import fr.reveil.app.domain.exceptionsFor
 import fr.reveil.app.model.AfterLastSnooze
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
@@ -93,11 +94,12 @@ private val AlarmSaver = Saver<Alarm, String>(
 fun EditAlarmScreen(
     initial: Alarm, data: AppData, isNew: Boolean,
     onSave: (Alarm) -> Unit, onDelete: (Int) -> Unit, onBack: () -> Unit, onPreview: (Alarm) -> Unit,
+    onDuplicate: (Alarm) -> Unit,
 ) {
     var a by rememberSaveable(stateSaver = AlarmSaver) { mutableStateOf(initial) }
     var showTime by remember { mutableStateOf(false) }
     val next = remember(a, data) {
-        NextOccurrence.next(a.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptions)
+        NextOccurrence.next(a.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
     }
     val error = remember(a) { DataValidator.validateAlarm(a).firstOrNull()?.substringAfter(" : ") }
 
@@ -106,7 +108,10 @@ fun EditAlarmScreen(
             TopAppBar(
                 title = { Text(if (isNew) "Nouvelle alarme" else "Modifier l'alarme") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-                actions = { if (!isNew) IconButton(onClick = { onDelete(a.id) }) { Icon(Icons.Default.Delete, "Supprimer") } },
+                actions = {
+                    if (!isNew) TextButton(onClick = { onDuplicate(a) }) { Text("Dupliquer") }
+                    if (!isNew) IconButton(onClick = { onDelete(a.id) }) { Icon(Icons.Default.Delete, "Supprimer") }
+                },
             )
         },
         bottomBar = {
@@ -297,9 +302,14 @@ private fun SoundEditor(a: Alarm, onChange: (Alarm) -> Unit) {
         placeholder = { Text("https://music.youtube.com/playlist?list=…") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
+    if (!a.musicAppUrl.isNullOrBlank()) ToggleRow(
+        "Lancer la playlist dès la sonnerie", a.musicAtRing,
+        subtitle = if (a.musicAtRing) "La sonnerie ci-dessus reste le secours : elle se coupe seule dès que la musique joue."
+        else "Sinon la playlist s'ouvre après « Arrêter le réveil ».",
+    ) { onChange(a.copy(musicAtRing = it)) }
     Text(
-        "Ouvre YouTube Music (ou sa version ReVanced) après « Arrêter le réveil », une fois le téléphone déverrouillé. " +
-            "Ce lien ne remplace jamais la sonnerie.",
+        "Utilisez un lien de lecture (music.youtube.com/watch?v=…&list=…) plutôt qu'une simple page de playlist. " +
+            "Le démarrage de la lecture dépend de YouTube Music : le réveil ne peut pas le garantir.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -409,6 +419,10 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, onChange: (Alarm) -> Unit)
     ToggleRow(
         "Ne pas sonner les jours fériés", a.skipHolidays, subtitle = "Calendrier : ${data.settings.region.label}",
     ) { onChange(a.copy(skipHolidays = it)) }
+    if (data.settings.calendarSyncEnabled) ToggleRow(
+        "Suivre l'agenda (congés, absences)", a.followCalendar,
+        subtitle = "${data.calendarSkips.size} jour(s) sans réveil détecté(s) dans l'agenda",
+    ) { onChange(a.copy(followCalendar = it)) }
     val mine = data.exceptions.filter { it.alarmId == null || it.alarmId == a.id }
     if (mine.isEmpty()) {
         Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis l'écran Calendrier.", style = MaterialTheme.typography.bodySmall)

@@ -46,6 +46,8 @@ import androidx.compose.ui.window.DialogProperties
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.FrenchHolidays
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.allExceptions
+import fr.reveil.app.domain.exceptionsFor
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.CalendarException
 import fr.reveil.app.model.ExceptionKind
@@ -66,10 +68,10 @@ fun buildDays(data: AppData, start: LocalDate, count: Int): List<DayInfo> = (0 u
         date = d,
         week = NextOccurrence.isoWeek(d),
         holiday = FrenchHolidays.nameOf(d, data.settings.region),
-        exceptions = data.exceptions.filter { NextOccurrence.covers(it, d) }
+        exceptions = data.allExceptions().filter { NextOccurrence.covers(it, d) }
             .map { it.label.ifBlank { it.kind.label() } + if (it.kind == ExceptionKind.FORCE) " (forcé)" else "" },
         rings = data.alarms.filter { it.enabled }.mapNotNull { a ->
-            NextOccurrence.occurrenceTime(a, d, data.settings.region, data.exceptions)
+            NextOccurrence.occurrenceTime(a, d, data.settings.region, data.exceptionsFor(a))
                 ?.let { t -> "%02d:%02d %s".format(t.hour, t.minute, a.label.ifBlank { "Alarme" }) }
         }.sorted(),
     )
