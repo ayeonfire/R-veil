@@ -9,19 +9,32 @@ android {
     namespace = "fr.reveil.app"
     compileSdk = 35
 
+    // Numéro de build GitHub : croît à chaque compilation, ce qui garantit des versions toujours croissantes.
+    val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+
+    signingConfigs {
+        // Clé FIXE (indispensable pour pouvoir mettre à jour l'appli sans la désinstaller).
+        create("fixed") {
+            storeFile = file("reveil.jks")
+            storePassword = "reveil-perso"
+            keyAlias = "reveil"
+            keyPassword = "reveil-perso"
+        }
+    }
+
     defaultConfig {
         applicationId = "fr.reveil.app"
         minSdk = 27
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = maxOf(10, runNumber + 10)
+        versionName = "1.1.$runNumber"
     }
 
     buildTypes {
+        debug { signingConfig = signingConfigs.getByName("fixed") }
         release {
             isMinifyEnabled = false
-            // Signature de débogage : APK installable directement (usage personnel).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("fixed")
         }
     }
     compileOptions {
