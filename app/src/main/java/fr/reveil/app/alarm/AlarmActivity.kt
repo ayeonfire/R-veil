@@ -2,7 +2,6 @@ package fr.reveil.app.alarm
 
 import android.app.KeyguardManager
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
@@ -43,6 +42,33 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.reveil.app.ui.theme.ReveilTheme
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import fr.reveil.app.ui.theme.LocalReduceMotion
+import fr.reveil.app.ui.theme.Navy
+import fr.reveil.app.ui.theme.Pink
+import fr.reveil.app.ui.theme.SoftGreen
+import fr.reveil.app.ui.theme.reduceMotion
+import java.time.LocalDateTime
+import java.util.Locale
 import fr.reveil.app.ui.theme.SoftRed
 import fr.reveil.app.ui.theme.Turquoise
 import kotlinx.coroutines.delay
@@ -59,9 +85,10 @@ class AlarmActivity : ComponentActivity() {
         setShowWhenLocked(true)
         setTurnScreenOn(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
             ReveilTheme(forceDark = true) {
+              CompositionLocalProvider(LocalReduceMotion provides remember { reduceMotion() }) {
                 val st by AlarmService.state.collectAsStateWithLifecycle()
                 val waiting by keepOpen
                 LaunchedEffect(st, waiting) { if (st == null && !waiting) finish() }
@@ -83,6 +110,7 @@ class AlarmActivity : ComponentActivity() {
                         )
                     }
                 }
+              }
             }
         }
     }
@@ -116,38 +144,75 @@ class AlarmActivity : ComponentActivity() {
 
 @Composable
 private fun RingScreen(state: AlarmService.RingState, onStop: () -> Unit, onSnooze: () -> Unit) {
-    var now by remember { mutableStateOf(LocalTime.now()) }
-    LaunchedEffect(Unit) { while (true) { now = LocalTime.now(); delay(1000) } }
+    var now by remember { mutableStateOf(LocalDateTime.now()) }
+    LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1000) } }
     val haptic = LocalHapticFeedback.current
-    Column(
-        Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val reduce = LocalReduceMotion.current
+    val pulse by rememberInfiniteTransition(label = "glow").animateFloat(
+        initialValue = 0.16f, targetValue = 0.30f,
+        animationSpec = infiniteRepeatable(tween(3800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glowAlpha",
+    )
+    val glow = if (reduce) 0.22f else pulse
+    val white = Color.White
+
+    Box(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B3B6E), Navy, Color(0xFF0B1020)))),
     ) {
-        Spacer(Modifier.weight(1f))
-        Text(
-            now.format(DateTimeFormatter.ofPattern("HH:mm")),
-            fontSize = 96.sp, fontWeight = FontWeight.Light, color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            state.label, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
-        )
-        Spacer(Modifier.weight(1.4f))
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2f, size.height * 0.30f)
+            drawCircle(
+                brush = Brush.radialGradient(listOf(Turquoise.copy(alpha = glow), Color.Transparent), center = c, radius = size.width * 0.95f),
+                radius = size.width * 0.95f, center = c,
+            )
+        }
+        Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(28.dp))
+            Surface(shape = RoundedCornerShape(50), color = white.copy(alpha = 0.10f)) {
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Notifications, null, tint = Pink, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(state.label, color = white, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text(
+                now.format(DateTimeFormatter.ofPattern("HH:mm")),
+                style = TextStyle(fontSize = 124.sp, fontWeight = FontWeight.ExtraLight, color = white, letterSpacing = (-3).sp, fontFeatureSettings = "tnum"),
+            )
+            Text(
+                now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)).replaceFirstChar { it.uppercase() },
+                fontSize = 20.sp, color = SoftGreen,
+            )
+            Spacer(Modifier.weight(1.3f))
             if (state.canSnooze) {
                 Button(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSnooze() },
-                    modifier = Modifier.fillMaxWidth().height(96.dp),
-                    shape = RoundedCornerShape(32.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Turquoise, contentColor = androidx.compose.ui.graphics.Color.White),
-                ) { Text("RELANCER DANS ${state.snoozeMinutes} MIN", fontSize = 22.sp, fontWeight = FontWeight.SemiBold) }
+                    modifier = Modifier.fillMaxWidth().height(92.dp),
+                    shape = RoundedCornerShape(30.dp),
+                    border = BorderStroke(1.5.dp, white.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.buttonColors(containerColor = white.copy(alpha = 0.12f), contentColor = white),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("RELANCER DANS ${state.snoozeMinutes} MIN", fontSize = 21.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Sonnera à ${now.plusMinutes(state.snoozeMinutes.toLong()).format(DateTimeFormatter.ofPattern("HH:mm"))}" +
+                                " · ${state.snoozesLeft} relance${if (state.snoozesLeft > 1) "s" else ""} restante${if (state.snoozesLeft > 1) "s" else ""}",
+                            fontSize = 13.sp, color = white.copy(alpha = 0.75f),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
             }
             Button(
                 onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onStop() },
-                modifier = Modifier.fillMaxWidth().height(if (state.canSnooze) 80.dp else 112.dp),
-                shape = RoundedCornerShape(32.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = androidx.compose.ui.graphics.Color.White),
+                modifier = Modifier.fillMaxWidth().height(if (state.canSnooze) 84.dp else 120.dp),
+                shape = RoundedCornerShape(30.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = white),
             ) { Text("ARRÊTER LE RÉVEIL", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.height(28.dp))
         }
     }
 }

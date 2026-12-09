@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import fr.reveil.app.data.CalendarSync
+import fr.reveil.app.data.EventLog
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.domain.exceptionsFor
 import fr.reveil.app.model.ScheduleMode
@@ -23,6 +24,8 @@ class AlarmReceiver : BroadcastReceiver() {
                 // Dernière vérification de l'agenda (congé ajouté tardivement). En cas de doute : on sonne.
                 val skip = id != AlarmScheduler.TEST_ID && skippedByCalendar(context, id, occurrence)
                 if (!skip) AlarmService.start(context, id, snoozeCount = 0)
+                val name = if (id == AlarmScheduler.TEST_ID) "Test" else store.data.value.alarms.firstOrNull { it.id == id }?.label?.ifBlank { null } ?: "Alarme $id"
+                EventLog.add(context, if (skip) "Ignorée (agenda) : $name" else "Sonnerie : $name")
                 if (id == AlarmScheduler.TEST_ID) return
                 store.update { d ->
                     d.copy(
@@ -38,6 +41,7 @@ class AlarmReceiver : BroadcastReceiver() {
             AlarmScheduler.ACTION_SNOOZE_FIRE -> {
                 val count = intent.getIntExtra(AlarmScheduler.EXTRA_SNOOZE_COUNT, 1)
                 AlarmService.start(context, id, count)
+                EventLog.add(context, "Relance qui sonne (n°$count)")
                 store.update { d -> d.copy(snoozes = d.snoozes.filter { it.alarmId != id }) }
                 AlarmScheduler.rescheduleAll(context)
             }
@@ -68,6 +72,7 @@ class SystemEventsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Log.i("SystemEvents", "Reprogrammation après ${intent.action}")
         runCatching { CalendarSync.refresh(context) }
+        EventLog.add(context, "Reprogrammation : ${intent.action?.substringAfterLast('.')}")
         AlarmScheduler.rescheduleAll(context)
     }
 }

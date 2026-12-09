@@ -29,7 +29,7 @@ class AlarmStore(context: Context) {
     }
 
     fun exportJson(): String =
-        ConfigCodec.encode(_data.value.copy(snoozes = emptyList(), lastFired = emptyMap(), calendarSkips = emptyList(), calendarSyncedAt = 0))
+        ConfigCodec.encode(_data.value.copy(snoozes = emptyList(), lastFired = emptyMap(), calendarSkips = emptyList(), calendarSyncedAt = 0, log = emptyList()))
 
     @Synchronized
     fun replaceWithImport(imported: AppData) {

@@ -10,6 +10,8 @@ import fr.reveil.app.data.AudioFiles
 import fr.reveil.app.data.CalendarSync
 import fr.reveil.app.data.ConfigCodec
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.OnceDate
+import fr.reveil.app.domain.resolved
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.AppSettings
@@ -54,7 +56,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setEnabled(id: Int, enabled: Boolean) {
         val a = data.value.alarms.firstOrNull { it.id == id } ?: return
-        var updated = a.copy(enabled = enabled)
+        var updated = a.copy(enabled = enabled).let { if (enabled) it.resolved() else it }
         if (enabled && a.mode == ScheduleMode.ONCE) {
             val date = a.onceDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             val stillAhead = date != null && LocalDateTime.of(date, NextOccurrence.timeOf(a.minuteOfDay)).isAfter(LocalDateTime.now())
@@ -77,6 +79,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addException(e: CalendarException) = commit { d -> d.copy(exceptions = d.exceptions + e) }
+    fun addExceptions(l: List<CalendarException>) = commit { d -> d.copy(exceptions = d.exceptions + l) }
+    fun updateException(e: CalendarException) = commit { d -> d.copy(exceptions = d.exceptions.map { if (it.id == e.id) e else it }) }
     fun removeException(id: Long) = commit { d -> d.copy(exceptions = d.exceptions.filter { it.id != id }) }
     fun updateSettings(t: (AppSettings) -> AppSettings) = commit { d -> d.copy(settings = t(d.settings)) }
 
@@ -111,7 +115,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 }
 
-fun nextDateFor(minuteOfDay: Int): LocalDate {
-    val now = LocalDateTime.now()
-    return if (now.toLocalTime() < NextOccurrence.timeOf(minuteOfDay)) now.toLocalDate() else now.toLocalDate().plusDays(1)
-}
+fun nextDateFor(minuteOfDay: Int): LocalDate = OnceDate.next(minuteOfDay)

@@ -24,6 +24,9 @@ Alternative : Android Studio (Ladybug ou plus récent) → Open → dossier du p
 5. Premier test : Paramètres › **Faire sonner dans 1 minute**, verrouillez l'écran, attendez. Puis testez une vraie alarme
    à +2 minutes, et enfin après un redémarrage du téléphone.
 
+## Journal des modifications
+Voir Paramètres > Journal des modifications dans l’application.
+
 ## Limites connues (voir SPECIFICATIONS.md)
 - YouTube Music ReVanced : aucune API publique ne permet de lancer une playlist comme sonnerie. Alternative livrée :
   un lien de playlist ouvert **après** l'arrêt de l'alarme.

@@ -92,3 +92,16 @@ class CalendarExceptionsTest {
         assertEquals(9, fr.reveil.app.domain.NextOccurrence.nextForAlarm(free, d.copy(alarms = listOf(free)), now)!!.dayOfMonth)
     }
 }
+
+class OnceDateTest {
+    private fun dt(h: Int, m: Int) = java.time.LocalDateTime.of(2026, 12, 9, h, m, 20)
+    @Test fun later_today_rings_today() {
+        assertEquals(java.time.LocalDate.of(2026, 12, 9), fr.reveil.app.domain.OnceDate.next(12 * 60 + 23, dt(12, 20)))
+    }
+    @Test fun earlier_time_rings_tomorrow() {
+        assertEquals(java.time.LocalDate.of(2026, 12, 10), fr.reveil.app.domain.OnceDate.next(12 * 60 + 17, dt(12, 20)))
+    }
+    @Test fun same_minute_rings_tomorrow() {
+        assertEquals(java.time.LocalDate.of(2026, 12, 10), fr.reveil.app.domain.OnceDate.next(12 * 60 + 20, dt(12, 20)))
+    }
+}

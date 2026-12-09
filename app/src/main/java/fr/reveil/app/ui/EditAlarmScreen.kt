@@ -70,6 +70,9 @@ import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.domain.SnoozePolicy
 import fr.reveil.app.domain.exceptionsFor
+import fr.reveil.app.domain.resolved
+import fr.reveil.app.alarm.MusicLauncher
+import android.widget.Toast
 import fr.reveil.app.model.AfterLastSnooze
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
@@ -102,11 +105,12 @@ fun EditAlarmScreen(
     var showTime by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
     val dirty = a != initial
+    val eff = a.resolved() // date automatique de l'alarme « une fois »
     BackHandler(enabled = dirty) { confirmExit = true }
-    val next = remember(a, data) {
-        NextOccurrence.next(a.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
+    val next = remember(eff, data) {
+        NextOccurrence.next(eff.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
     }
-    val error = remember(a) { DataValidator.validateAlarm(a).firstOrNull()?.substringAfter(" : ") }
+    val error = remember(eff) { DataValidator.validateAlarm(eff).firstOrNull()?.substringAfter(" : ") }
 
     Scaffold(
         topBar = {
@@ -124,7 +128,7 @@ fun EditAlarmScreen(
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     error?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
                     Button(
-                        onClick = { onSave(a.copy(enabled = true)) }, enabled = error == null,
+                        onClick = { onSave(eff.copy(enabled = true)) }, enabled = error == null,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) { Text("Enregistrer", fontSize = 17.sp) }
                 }
@@ -164,7 +168,7 @@ fun EditAlarmScreen(
             Section("Planification", scheduleSummary(a), initiallyOpen = isNew || a.mode == ScheduleMode.EVEN_ODD) { ScheduleEditor(a) { a = it } }
             Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone") { SoundEditor(a) { a = it } }
             Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}") {
-                VolumeEditor(a, { a = it }, onTest = { onPreview(a.copy(enabled = true)) })
+                VolumeEditor(a, { a = it }, onTest = { onPreview(eff.copy(enabled = true)) })
             }
             Section("Relance (snooze)", if (a.snoozeEnabled) "${a.snoozeMinutes} min, ${a.snoozeMax} fois" else "Désactivée") {
                 SnoozeEditor(a) { a = it }
@@ -180,7 +184,7 @@ fun EditAlarmScreen(
         onDismissRequest = { confirmExit = false },
         title = { Text("Enregistrer les modifications ?") },
         text = { Text(error?.let { "Impossible d'enregistrer : $it" } ?: "Sans enregistrement, vos changements seront perdus.") },
-        confirmButton = { TextButton(enabled = error == null, onClick = { confirmExit = false; onSave(a.copy(enabled = true)) }) { Text("Enregistrer") } },
+        confirmButton = { TextButton(enabled = error == null, onClick = { confirmExit = false; onSave(eff.copy(enabled = true)) }) { Text("Enregistrer") } },
         dismissButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Abandonner") } },
     )
 }
@@ -203,11 +207,21 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
     ChipRow(ScheduleMode.entries, a.mode, { it.label() }) { onChange(withMode(a, it)) }
     when (a.mode) {
         ScheduleMode.ONCE -> {
-            OutlinedButton(onClick = { pickDate = true }) {
-                Text("Date : " + (a.onceDate?.let { Format.shortDate(LocalDate.parse(it)) } ?: "à choisir"))
-            }
-            if (pickDate) DateDialog(a.onceDate?.let { LocalDate.parse(it) }, { pickDate = false }) {
-                onChange(a.copy(onceDate = it.toString()))
+            if (a.onceAuto) {
+                val d = fr.reveil.app.domain.OnceDate.next(a.minuteOfDay)
+                Text(
+                    "Sonnera ${Format.dayLabel(d)} à ${Format.minutes(a.minuteOfDay)} (prochaine occurrence de cette heure).",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { onChange(a.copy(onceAuto = false, onceDate = d.toString())) }) { Text("Choisir une date précise") }
+            } else {
+                OutlinedButton(onClick = { pickDate = true }) {
+                    Text("Date : " + (a.onceDate?.let { Format.shortDate(LocalDate.parse(it)) } ?: "à choisir"))
+                }
+                TextButton(onClick = { onChange(a.copy(onceAuto = true)) }) { Text("Automatique : prochaine occurrence de l'heure") }
+                if (pickDate) DateDialog(a.onceDate?.let { LocalDate.parse(it) }, { pickDate = false }) {
+                    onChange(a.copy(onceDate = it.toString()))
+                }
             }
         }
         ScheduleMode.WEEKLY -> DaySelector(a.weekDays) { onChange(a.copy(weekDays = it)) }
@@ -331,6 +345,10 @@ private fun SoundEditor(a: Alarm, onChange: (Alarm) -> Unit) {
         placeholder = { Text("https://music.youtube.com/playlist?list=…") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
+    if (!a.musicAppUrl.isNullOrBlank()) OutlinedButton(onClick = {
+        val (_, msg) = MusicLauncher.launchReport(ctx, a.musicAppUrl.trim())
+        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+    }) { Text("Tester le lien maintenant") }
     if (!a.musicAppUrl.isNullOrBlank()) ToggleRow(
         "Lancer la playlist dès la sonnerie", a.musicAtRing,
         subtitle = if (a.musicAtRing) "La sonnerie ci-dessus reste le secours : elle se coupe seule dès que la musique joue."

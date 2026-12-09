@@ -24,6 +24,6 @@ object ConfigCodec {
         .mapCatching { d ->
             val errors = DataValidator.validate(d)
             require(errors.isEmpty()) { errors.joinToString("\n") }
-            d.copy(snoozes = emptyList(), lastFired = emptyMap(), calendarSkips = emptyList(), calendarSyncedAt = 0)
+            d.copy(snoozes = emptyList(), lastFired = emptyMap(), calendarSkips = emptyList(), calendarSyncedAt = 0, log = emptyList())
         }
 }

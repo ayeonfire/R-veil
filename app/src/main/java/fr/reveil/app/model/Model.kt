@@ -58,6 +58,8 @@ data class Alarm(
     val minuteOfDay: Int = 7 * 60,
     val mode: ScheduleMode = ScheduleMode.WEEKLY,
     val onceDate: String? = null,
+    /** true = la date est calculée automatiquement : prochaine occurrence de l'heure choisie. */
+    val onceAuto: Boolean = true,
     val weekDays: Set<Int> = setOf(1, 2, 3, 4, 5),
     val evenWeek: List<DayTime> = emptyList(),
     val oddWeek: List<DayTime> = emptyList(),
@@ -109,7 +111,7 @@ data class AppSettings(
     val region: HolidayRegion = HolidayRegion.METROPOLE,
     /** 0 = jamais. */
     val autoStopMinutes: Int = 10,
-    val showNextAlarmNotification: Boolean = true,
+    val showNextAlarmNotification: Boolean = false,
     val calendarSyncEnabled: Boolean = false,
     /** Mode par identifiant d'agenda Android (absent = ignoré). */
     val calendarModes: Map<Long, CalendarMode> = emptyMap(),
@@ -117,6 +119,9 @@ data class AppSettings(
     /** Package de l'application musicale ; vide = détection automatique (ReVanced puis officielle). */
     val musicPackage: String = "",
 )
+
+@Serializable
+data class LogEntry(val at: Long, val text: String)
 
 @Serializable
 data class CalendarSkip(val date: String, val title: String)
@@ -133,6 +138,8 @@ data class AppData(
     /** Cache des jours sans réveil lus dans l'agenda (relu à l'ouverture et avant chaque sonnerie). */
     val calendarSkips: List<CalendarSkip> = emptyList(),
     val calendarSyncedAt: Long = 0,
+    /** Journal des événements (60 derniers) pour comprendre pourquoi une alarme a sonné ou non. */
+    val log: List<LogEntry> = emptyList(),
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

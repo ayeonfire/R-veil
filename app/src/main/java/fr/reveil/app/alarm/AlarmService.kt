@@ -26,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fr.reveil.app.R
+import fr.reveil.app.data.EventLog
 import fr.reveil.app.domain.SnoozePolicy
 import fr.reveil.app.domain.VolumeRamp
 import fr.reveil.app.model.Alarm
@@ -50,6 +51,7 @@ class AlarmService : Service() {
         val snoozeMinutes: Int,
         val musicUrl: String?,
         val musicAtRing: Boolean = false,
+        val snoozesLeft: Int = 0,
         val preview: Boolean,
     )
 
@@ -142,6 +144,7 @@ class AlarmService : Service() {
             snoozeMinutes = alarm.snoozeMinutes,
             musicUrl = alarm.musicAppUrl,
             musicAtRing = alarm.musicAtRing,
+            snoozesLeft = (alarm.snoozeMax - count).coerceAtLeast(0),
             preview = preview,
         )
         startForegroundCompat()
@@ -254,6 +257,7 @@ class AlarmService : Service() {
                 mp.start()
                 player = mp
                 clipActive = useClip
+                if (candidateIndex > 0) EventLog.add(this, "Son de secours n°$candidateIndex utilisé")
                 return
             } catch (e: Exception) {
                 Log.w(TAG, "Source audio illisible : $uri", e)
@@ -262,6 +266,7 @@ class AlarmService : Service() {
             }
         }
         Log.e(TAG, "Aucune source audio lisible : vibration seule")
+        EventLog.add(this, "Aucun son lisible : vibration seule")
         vibrationOnlyFallback = true
         updateVibration(1f)
     }
@@ -355,6 +360,7 @@ class AlarmService : Service() {
 
     private fun dismiss() {
         if (state.value == null) { stopSelf(); return }
+        EventLog.add(this, "Arrêtée : ${labelOf(null, alarm.id).takeIf { alarm.label.isBlank() } ?: alarm.label}")
         if (!preview) {
             (listOf(alarm.id) + otherIds).forEach { AlarmScheduler.clearSnooze(this, it) }
             AlarmScheduler.rescheduleAll(this)
@@ -366,6 +372,7 @@ class AlarmService : Service() {
         if (state.value == null) { stopSelf(); return }
         if (preview || !SnoozePolicy.canSnooze(alarm, snoozeCount)) { dismiss(); return }
         otherIds.forEach { AlarmScheduler.clearSnooze(this, it) }
+        EventLog.add(this, "Relancée de ${alarm.snoozeMinutes} min (relance n°${snoozeCount + 1})")
         AlarmScheduler.snooze(this, alarm.id, snoozeCount + 1, alarm.snoozeMinutes)
         stopRinging()
     }

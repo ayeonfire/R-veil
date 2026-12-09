@@ -5,7 +5,11 @@ package fr.reveil.app.ui
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.items
+import fr.reveil.app.alarm.MusicLauncher
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,6 +63,8 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
     val resume = rememberOnResumeCounter()
     val perms = remember(resume) { ctx.permissionState() }
     var message by remember { mutableStateOf<String?>(null) }
+    var showChangelog by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) message = vm.exportTo(uri)
     }
@@ -118,9 +124,39 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 Text("L'export contient alarmes, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
                     style = MaterialTheme.typography.bodySmall)
             }
+            Group("Nouveautés et diagnostic") {
+                OutlinedButton(onClick = { showChangelog = true }) { Text("Journal des modifications") }
+                OutlinedButton(onClick = { showLog = true }) { Text("Journal des sonneries") }
+                Text("Le journal des sonneries indique, pour chaque alarme, si elle a sonné, été ignorée (agenda), relancée ou arrêtée : utile si une alarme n'a pas sonné.", style = MaterialTheme.typography.bodySmall)
+            }
             Group("À propos") { Text("Réveil ${BuildConfig.VERSION_NAME} · données stockées uniquement sur ce téléphone") }
         }
     }
+    if (showChangelog) AlertDialog(
+        onDismissRequest = { showChangelog = false },
+        title = { Text("Journal des modifications") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Changelog.entries.forEach { e ->
+                    Text("Version ${e.version} · ${e.date}", style = MaterialTheme.typography.titleSmall)
+                    e.items.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("Fermer") } },
+    )
+    if (showLog) AlertDialog(
+        onDismissRequest = { showLog = false },
+        title = { Text("Journal des sonneries") },
+        text = {
+            val fmt = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (data.log.isEmpty()) Text("Aucun événement enregistré.")
+                data.log.forEach { Text("${fmt.format(Date(it.at))}\n${it.text}", style = MaterialTheme.typography.bodySmall) }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showLog = false }) { Text("Fermer") } },
+    )
     message?.let { m ->
         AlertDialog(onDismissRequest = { message = null }, confirmButton = { TextButton(onClick = { message = null }) { Text("OK") } }, text = { Text(m) })
     }
@@ -205,14 +241,56 @@ private fun CalendarGroup(data: AppData, vm: MainViewModel) {
 
 @Composable
 private fun MusicGroup(data: AppData, vm: MainViewModel) {
-    var pkg by remember(data.settings.musicPackage) { mutableStateOf(data.settings.musicPackage) }
-    LaunchedEffect(pkg) {
-        if (pkg != data.settings.musicPackage) { delay(800); vm.updateSettings { it.copy(musicPackage = pkg.trim()) } }
-    }
+    val ctx = LocalContext.current
+    var picker by remember { mutableStateOf(false) }
+    val used = remember(data.settings.musicPackage) { MusicLauncher.pickPackage(ctx) }
     Group("Application musicale") {
-        OutlinedTextField(pkg, { pkg = it }, label = { Text("Package (vide = automatique)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        Text("Automatique : YouTube Music ReVanced (app.revanced.android.apps.youtube.music), sinon YouTube Music officielle. " +
-            "Si votre ReVanced a un autre nom de package, saisissez-le ici. Dans les réglages Android de ReVanced, " +
-            "activez « Ouvrir par défaut » pour les liens music.youtube.com.", style = MaterialTheme.typography.bodySmall)
+        Text(
+            if (used == null) "Aucune application YouTube Music détectée."
+            else "Utilisée : ${MusicLauncher.labelOf(ctx, used) ?: used}\n$used",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Button(onClick = { picker = true }) { Text("Choisir dans la liste des applications") }
+        if (data.settings.musicPackage.isNotBlank()) {
+            OutlinedButton(onClick = { vm.updateSettings { it.copy(musicPackage = "") } }) { Text("Revenir à la détection automatique") }
+        }
+        Text(
+            "La liste contient les noms de package réels des applications installées sur ce téléphone : c'est la façon fiable de trouver le bon. " +
+                "Dans les réglages Android de l'application, activez aussi « Ouvrir par défaut » pour les liens music.youtube.com.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
+    if (picker) AppPickerDialog(onDismiss = { picker = false }) { pkg -> vm.updateSettings { it.copy(musicPackage = pkg) }; picker = false }
+}
+
+@Composable
+private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val apps = remember { MusicLauncher.installedApps(ctx) }
+    var q by remember { mutableStateOf("") }
+    val hint = listOf("music", "musique", "revanced", "youtube")
+    val list = remember(q, apps) {
+        val f = apps.filter { q.isBlank() || it.label.contains(q, true) || it.pkg.contains(q, true) }
+        f.sortedBy { a -> if (hint.any { a.label.contains(it, true) || a.pkg.contains(it, true) }) 0 else 1 }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choisir l'application") },
+        text = {
+            Column {
+                OutlinedTextField(q, { q = it }, label = { Text("Rechercher (ex. music, revanced)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.height(340.dp)) {
+                    items(list.size) { i ->
+                        val a = list[i]
+                        Column(Modifier.fillMaxWidth().clickable { onPick(a.pkg) }.padding(vertical = 8.dp)) {
+                            Text(a.label, style = MaterialTheme.typography.bodyLarge)
+                            Text(a.pkg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }

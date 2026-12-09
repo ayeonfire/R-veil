@@ -16,6 +16,10 @@
 
     <!-- Nécessaire pour ouvrir un lien de playlist (YouTube Music / ReVanced) après l'arrêt. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <package android:name="app.revanced.android.apps.youtube.music" />
         <package android:name="com.google.android.apps.youtube.music" />
         <intent>
