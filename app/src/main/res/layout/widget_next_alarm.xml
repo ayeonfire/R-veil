@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="Prochain réveil" android:textColor="@color/soft_green" android:textSize="12sp" />
+
+    <TextView android:id="@+id/w_time" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-light" android:text="--:--" android:textColor="#FFFFFF" android:textSize="36sp" />
+
+    <TextView android:id="@+id/w_info" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:ellipsize="end" android:maxLines="1" android:textColor="#DDE3EE" android:textSize="13sp" />
+
+    <Chronometer android:id="@+id/w_countdown" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:textColor="@color/pink" android:textSize="13sp" />
+</LinearLayout>

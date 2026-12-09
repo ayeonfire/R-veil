@@ -1,0 +1,96 @@
+package fr.reveil.app.ui.theme
+
+import android.content.Context
+import android.provider.Settings
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import fr.reveil.app.model.ThemeMode
+
+// Palette officielle
+val Navy = Color(0xFF212E53)
+val Turquoise = Color(0xFF4A919E)
+val SoftGreen = Color(0xFFBED3C3)
+val Pink = Color(0xFFEBACA2)
+val SoftRed = Color(0xFFCE6A6B)
+
+private val LightScheme = lightColorScheme(
+    primary = Navy, onPrimary = Color.White,
+    primaryContainer = SoftGreen, onPrimaryContainer = Navy,
+    secondary = Turquoise, onSecondary = Color.White,
+    secondaryContainer = Color(0xFFD7EAEC), onSecondaryContainer = Navy,
+    tertiary = Pink, onTertiary = Navy,
+    tertiaryContainer = Color(0xFFF8E1DC), onTertiaryContainer = Navy,
+    error = Color(0xFFB5494A), onError = Color.White,
+    background = Color(0xFFF6F7F9), onBackground = Color(0xFF151B2E),
+    surface = Color.White, onSurface = Color(0xFF151B2E),
+    surfaceVariant = Color(0xFFECEFF3), onSurfaceVariant = Color(0xFF4F5A70),
+    surfaceContainer = Color(0xFFFFFFFF), surfaceContainerHigh = Color(0xFFF0F2F5),
+    outline = Color(0xFFB9C1CE), outlineVariant = Color(0xFFDDE2EA),
+)
+
+private val DarkScheme = darkColorScheme(
+    primary = SoftGreen, onPrimary = Navy,
+    primaryContainer = Navy, onPrimaryContainer = SoftGreen,
+    secondary = Turquoise, onSecondary = Color.White,
+    secondaryContainer = Color(0xFF24474F), onSecondaryContainer = Color(0xFFD7EAEC),
+    tertiary = Pink, onTertiary = Navy,
+    tertiaryContainer = Color(0xFF5A3A36), onTertiaryContainer = Color(0xFFF8E1DC),
+    error = SoftRed, onError = Color.White,
+    background = Color(0xFF0E1424), onBackground = Color(0xFFE8ECF3),
+    surface = Color(0xFF161E33), onSurface = Color(0xFFE8ECF3),
+    surfaceVariant = Color(0xFF222C45), onSurfaceVariant = Color(0xFFAAB4C8),
+    surfaceContainer = Color(0xFF1A2339), surfaceContainerHigh = Color(0xFF212B43),
+    outline = Color(0xFF4A5674), outlineVariant = Color(0xFF2E3854),
+)
+
+private val ReveilTypography = Typography().let { t ->
+    t.copy(
+        displayLarge = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp),
+        displayMedium = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Light, letterSpacing = (-1).sp),
+        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    )
+}
+
+private val ReveilShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+/** true si l'utilisateur a désactivé les animations dans les options système. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
+fun Context.reduceMotion(): Boolean =
+    Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+@Composable
+fun isDark(mode: ThemeMode): Boolean = when (mode) {
+    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    ThemeMode.LIGHT -> false
+    ThemeMode.DARK -> true
+}
+
+@Composable
+fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, content: @Composable () -> Unit) {
+    val dark = forceDark || isDark(mode)
+    MaterialTheme(
+        colorScheme = if (dark) DarkScheme else LightScheme,
+        typography = ReveilTypography,
+        shapes = ReveilShapes,
+        content = content,
+    )
+}

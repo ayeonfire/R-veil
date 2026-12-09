@@ -1,0 +1,56 @@
+package fr.reveil.app.alarm
+
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import fr.reveil.app.R
+import fr.reveil.app.domain.Format
+import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.model.AppData
+import fr.reveil.app.reveil
+import fr.reveil.app.ui.MainActivity
+import fr.reveil.app.widget.NextAlarmWidget
+import java.time.ZonedDateTime
+
+/**
+ * Notification discrète + widget. Le compte à rebours est un chronomètre géré par le système :
+ * aucune mise à jour périodique de l'application (économe en batterie).
+ */
+object NextAlarmDisplay {
+    fun refresh(ctx: Context, data: AppData = ctx.reveil.store.data.value) {
+        val next = NextOccurrence.nextOverall(data, ZonedDateTime.now())
+        runCatching { updateNotification(ctx, data, next) }.onFailure { Log.w("NextAlarm", "Notification", it) }
+        runCatching { NextAlarmWidget.updateAll(ctx, next) }.onFailure { Log.w("NextAlarm", "Widget", it) }
+    }
+
+    private fun updateNotification(ctx: Context, data: AppData, next: NextOccurrence.Upcoming?) {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        if (next == null || !data.settings.showNextAlarmNotification || !Notifications.canPost(ctx)) {
+            nm.cancel(Notifications.ID_NEXT); return
+        }
+        val open = PendingIntent.getActivity(
+            ctx, 20, Intent(ctx, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val detail = listOf(
+            Format.dayLabel(next.at.toLocalDate()), next.label, if (next.snoozed) "relance" else "",
+        ).filter { it.isNotBlank() }.joinToString(" · ")
+        val n = NotificationCompat.Builder(ctx, Notifications.CH_NEXT)
+            .setSmallIcon(R.drawable.ic_stat_alarm)
+            .setContentTitle("Prochain réveil : ${Format.time(next.at)}")
+            .setContentText(detail)
+            .setWhen(next.at.toInstant().toEpochMilli())
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setContentIntent(open)
+            .build()
+        nm.notify(Notifications.ID_NEXT, n)
+    }
+}

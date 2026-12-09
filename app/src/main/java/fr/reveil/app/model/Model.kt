@@ -1,0 +1,119 @@
+package fr.reveil.app.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ScheduleMode { ONCE, WEEKLY, EVEN_ODD, DATES }
+
+@Serializable
+enum class SoundSource { SYSTEM, BUNDLED, FILE }
+
+@Serializable
+enum class RampCurve { LINEAR, SOFT, ACCELERATED, CUSTOM }
+
+/** Comportement de la dernière sonnerie, quand la relance n'est plus disponible. */
+@Serializable
+enum class AfterLastSnooze { AUTO_STOP, KEEP_RINGING }
+
+@Serializable
+enum class VibrationMode { OFF, ON, SYNC }
+
+@Serializable
+enum class VibrationPattern(val timings: LongArray) {
+    STANDARD(longArrayOf(0, 800, 800)),
+    PULSE(longArrayOf(0, 200, 200, 200, 1000)),
+    HEARTBEAT(longArrayOf(0, 100, 120, 180, 900)),
+    LONG(longArrayOf(0, 1500, 600)),
+}
+
+@Serializable
+enum class ExceptionKind { SKIP, FORCE }
+
+@Serializable
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+@Serializable
+enum class HolidayRegion(val label: String) {
+    METROPOLE("France métropolitaine"),
+    ALSACE_MOSELLE("Alsace-Moselle"),
+    GUADELOUPE("Guadeloupe"),
+    MARTINIQUE("Martinique"),
+    GUYANE("Guyane"),
+    REUNION("La Réunion"),
+    MAYOTTE("Mayotte"),
+}
+
+/** Jour ISO (1 = lundi … 7 = dimanche) et heure en minutes depuis minuit. */
+@Serializable
+data class DayTime(val day: Int, val minuteOfDay: Int)
+
+@Serializable
+data class Alarm(
+    val id: Int,
+    val label: String = "",
+    val enabled: Boolean = true,
+    val minuteOfDay: Int = 7 * 60,
+    val mode: ScheduleMode = ScheduleMode.WEEKLY,
+    val onceDate: String? = null,
+    val weekDays: Set<Int> = setOf(1, 2, 3, 4, 5),
+    val evenWeek: List<DayTime> = emptyList(),
+    val oddWeek: List<DayTime> = emptyList(),
+    val dates: List<String> = emptyList(),
+    val skipHolidays: Boolean = false,
+    val sound: SoundSource = SoundSource.SYSTEM,
+    val soundUri: String? = null,
+    val soundName: String? = null,
+    val clipStartMs: Long = 0,
+    val clipEndMs: Long = 0,
+    val clipLoop: Boolean = true,
+    val volumeStart: Int = 20,
+    val volumeEnd: Int = 100,
+    val rampSeconds: Int = 45,
+    val curve: RampCurve = RampCurve.SOFT,
+    val customExponent: Float = 2f,
+    val snoozeEnabled: Boolean = true,
+    val snoozeMinutes: Int = 10,
+    val snoozeMax: Int = 3,
+    val afterLastSnooze: AfterLastSnooze = AfterLastSnooze.AUTO_STOP,
+    val vibration: VibrationMode = VibrationMode.ON,
+    val vibrationPattern: VibrationPattern = VibrationPattern.STANDARD,
+    val musicAppUrl: String? = null,
+)
+
+@Serializable
+data class CalendarException(
+    val id: Long,
+    val label: String = "",
+    val start: String,
+    val end: String,
+    val kind: ExceptionKind = ExceptionKind.SKIP,
+    /** null = s'applique à toutes les alarmes. */
+    val alarmId: Int? = null,
+    /** Se répète chaque année aux mêmes jours et mois. */
+    val yearly: Boolean = false,
+)
+
+@Serializable
+data class Snooze(val alarmId: Int, val count: Int, val triggerAtMillis: Long)
+
+@Serializable
+data class AppSettings(
+    val theme: ThemeMode = ThemeMode.SYSTEM,
+    val region: HolidayRegion = HolidayRegion.METROPOLE,
+    /** 0 = jamais. */
+    val autoStopMinutes: Int = 10,
+    val showNextAlarmNotification: Boolean = true,
+)
+
+@Serializable
+data class AppData(
+    val version: Int = CURRENT_VERSION,
+    val alarms: List<Alarm> = emptyList(),
+    val exceptions: List<CalendarException> = emptyList(),
+    val settings: AppSettings = AppSettings(),
+    val snoozes: List<Snooze> = emptyList(),
+    /** Anti-doublon : dernière occurrence déclenchée (epoch ms) par alarme. */
+    val lastFired: Map<Int, Long> = emptyMap(),
+) {
+    companion object { const val CURRENT_VERSION = 1 }
+}

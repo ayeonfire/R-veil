@@ -1,0 +1,420 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package fr.reveil.app.ui
+
+import android.app.Activity
+import android.content.Intent
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.IntentCompat
+import fr.reveil.app.alarm.Haptics
+import fr.reveil.app.data.AudioFiles
+import fr.reveil.app.data.ConfigCodec
+import fr.reveil.app.domain.DataValidator
+import fr.reveil.app.domain.Format
+import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.SnoozePolicy
+import fr.reveil.app.model.AfterLastSnooze
+import fr.reveil.app.model.Alarm
+import fr.reveil.app.model.AppData
+import fr.reveil.app.model.DayTime
+import fr.reveil.app.model.RampCurve
+import fr.reveil.app.model.ScheduleMode
+import fr.reveil.app.model.SoundSource
+import fr.reveil.app.model.VibrationMode
+import fr.reveil.app.model.VibrationPattern
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.time.ZonedDateTime
+
+private val AlarmSaver = Saver<Alarm, String>(
+    save = { ConfigCodec.encodeAlarm(it) },
+    restore = { ConfigCodec.decodeAlarm(it) },
+)
+
+@Composable
+fun EditAlarmScreen(
+    initial: Alarm, data: AppData, isNew: Boolean,
+    onSave: (Alarm) -> Unit, onDelete: (Int) -> Unit, onBack: () -> Unit, onPreview: (Alarm) -> Unit,
+) {
+    var a by rememberSaveable(stateSaver = AlarmSaver) { mutableStateOf(initial) }
+    var showTime by remember { mutableStateOf(false) }
+    val next = remember(a, data) {
+        NextOccurrence.next(a.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptions)
+    }
+    val error = remember(a) { DataValidator.validateAlarm(a).firstOrNull()?.substringAfter(" : ") }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(if (isNew) "Nouvelle alarme" else "Modifier l'alarme") },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                actions = { if (!isNew) IconButton(onClick = { onDelete(a.id) }) { Icon(Icons.Default.Delete, "Supprimer") } },
+            )
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+                    error?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
+                    Button(
+                        onClick = { onSave(a.copy(enabled = true)) }, enabled = error == null,
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                    ) { Text("Enregistrer", fontSize = 17.sp) }
+                }
+            }
+        },
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // 1. Heure et nom
+            Text(
+                Format.minutes(a.minuteOfDay),
+                style = MaterialTheme.typography.displayLarge.copy(fontSize = 80.sp),
+                modifier = Modifier.fillMaxWidth().clickable { showTime = true }.padding(vertical = 4.dp),
+            )
+            if (a.mode == ScheduleMode.EVEN_ODD) {
+                Text("Heure de base, utilisée seulement pour les jours « forcés ».", style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedTextField(
+                value = a.label, onValueChange = { a = a.copy(label = it.take(40)) },
+                label = { Text("Nom de l'alarme") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                next?.let { "Prochain déclenchement : ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
+                    ?: "Aucun déclenchement à venir avec ces réglages",
+                color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium,
+            )
+
+            Section("Planification", scheduleSummary(a), initiallyOpen = isNew) { ScheduleEditor(a) { a = it } }
+            Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone") { SoundEditor(a) { a = it } }
+            Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}") {
+                VolumeEditor(a, { a = it }, onTest = { onPreview(a.copy(enabled = true)) })
+            }
+            Section("Relance (snooze)", if (a.snoozeEnabled) "${a.snoozeMinutes} min, ${a.snoozeMax} fois" else "Désactivée") {
+                SnoozeEditor(a) { a = it }
+            }
+            Section("Vibration", a.vibration.label()) { VibrationEditor(a) { a = it } }
+            Section("Exceptions", if (a.skipHolidays) "Jours fériés exclus" else "Sonne aussi les jours fériés") {
+                ExceptionsEditor(a, data) { a = it }
+            }
+        }
+    }
+    if (showTime) TimeDialog(a.minuteOfDay, onDismiss = { showTime = false }) { a = a.copy(minuteOfDay = it) }
+}
+
+private fun withMode(a: Alarm, m: ScheduleMode): Alarm = when (m) {
+    ScheduleMode.ONCE -> a.copy(mode = m, onceDate = a.onceDate ?: nextDateFor(a.minuteOfDay).toString())
+    ScheduleMode.WEEKLY -> a.copy(mode = m, weekDays = a.weekDays.ifEmpty { setOf(1, 2, 3, 4, 5) })
+    ScheduleMode.EVEN_ODD ->
+        if (a.evenWeek.isEmpty() && a.oddWeek.isEmpty()) a.copy(
+            mode = m,
+            evenWeek = (1..5).map { DayTime(it, a.minuteOfDay) },
+            oddWeek = (1..5).map { DayTime(it, a.minuteOfDay) },
+        ) else a.copy(mode = m)
+    ScheduleMode.DATES -> a.copy(mode = m)
+}
+
+@Composable
+private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
+    var pickDate by remember { mutableStateOf(false) }
+    ChipRow(ScheduleMode.entries, a.mode, { it.label() }) { onChange(withMode(a, it)) }
+    when (a.mode) {
+        ScheduleMode.ONCE -> {
+            OutlinedButton(onClick = { pickDate = true }) {
+                Text("Date : " + (a.onceDate?.let { Format.shortDate(LocalDate.parse(it)) } ?: "à choisir"))
+            }
+            if (pickDate) DateDialog(a.onceDate?.let { LocalDate.parse(it) }, { pickDate = false }) {
+                onChange(a.copy(onceDate = it.toString()))
+            }
+        }
+        ScheduleMode.WEEKLY -> DaySelector(a.weekDays) { onChange(a.copy(weekDays = it)) }
+        ScheduleMode.EVEN_ODD -> {
+            val today = LocalDate.now()
+            Text(
+                "Cette semaine : n° ${NextOccurrence.isoWeek(today)} (${if (NextOccurrence.isEvenWeek(today)) "paire" else "impaire"}). " +
+                    "Numérotation ISO 8601 : une année de 53 semaines enchaîne deux semaines impaires (53 puis 1).",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            WeekTimes("Semaines paires", a.evenWeek) { onChange(a.copy(evenWeek = it)) }
+            WeekTimes("Semaines impaires", a.oddWeek) { onChange(a.copy(oddWeek = it)) }
+        }
+        ScheduleMode.DATES -> {
+            a.dates.sorted().forEach { d ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(Format.shortDate(LocalDate.parse(d)), Modifier.weight(1f))
+                    IconButton(onClick = { onChange(a.copy(dates = a.dates - d)) }) { Icon(Icons.Default.Close, "Retirer") }
+                }
+            }
+            OutlinedButton(onClick = { pickDate = true }) { Text("Ajouter une date") }
+            if (pickDate) DateDialog(null, { pickDate = false }) {
+                onChange(a.copy(dates = (a.dates + it.toString()).distinct()))
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeekTimes(title: String, list: List<DayTime>, onChange: (List<DayTime>) -> Unit) {
+    var editDay by remember { mutableStateOf<Int?>(null) }
+    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+    (1..7).forEach { d ->
+        val entry = list.firstOrNull { it.day == d }
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = entry != null, onCheckedChange = { c ->
+                onChange(
+                    if (c) (list + DayTime(d, list.firstOrNull()?.minuteOfDay ?: (7 * 60))).sortedBy { it.day }
+                    else list.filter { it.day != d },
+                )
+            })
+            Text(dayName(d), Modifier.weight(1f))
+            if (entry != null) TextButton(onClick = { editDay = d }) { Text(Format.minutes(entry.minuteOfDay), fontSize = 18.sp) }
+        }
+    }
+    val d = editDay
+    val current = d?.let { day -> list.firstOrNull { it.day == day } }
+    if (d != null && current != null) {
+        TimeDialog(current.minuteOfDay, onDismiss = { editDay = null }) { m ->
+            onChange(list.map { if (it.day == d) it.copy(minuteOfDay = m) else it })
+        }
+    }
+}
+
+@Composable
+private fun SoundEditor(a: Alarm, onChange: (Alarm) -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(a)
+    val change by rememberUpdatedState(onChange)
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    val ringtonePicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val uri = r.data?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }
+        val name = uri?.let { runCatching { RingtoneManager.getRingtone(ctx, it)?.getTitle(ctx) }.getOrNull() }
+        change(current.copy(sound = SoundSource.SYSTEM, soundUri = uri?.toString(), soundName = name ?: "Sonnerie d'alarme par défaut", clipStartMs = 0, clipEndMs = 0))
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        busy = true; error = null
+        scope.launch {
+            val res = withContext(Dispatchers.IO) { runCatching { AudioFiles.import(ctx, uri) } }
+            busy = false
+            res.onSuccess { f ->
+                change(current.copy(sound = SoundSource.FILE, soundUri = f.path, soundName = f.name, clipStartMs = 0, clipEndMs = 0))
+            }.onFailure { error = it.message ?: "Fichier illisible" }
+        }
+    }
+
+    ChipRow(SoundSource.entries, a.sound, { it.label() }) { s ->
+        when (s) {
+            SoundSource.SYSTEM -> ringtonePicker.launch(
+                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Sonnerie du réveil"),
+            )
+            SoundSource.FILE -> filePicker.launch(arrayOf("audio/*"))
+            SoundSource.BUNDLED -> onChange(a.copy(sound = SoundSource.BUNDLED, soundUri = null, soundName = "Carillon intégré", clipStartMs = 0, clipEndMs = 0))
+        }
+    }
+    Text("Sélection : ${a.soundName ?: "sonnerie d'alarme du téléphone"}", style = MaterialTheme.typography.bodyMedium)
+    val missing = a.sound == SoundSource.FILE && (a.soundUri == null || !File(a.soundUri).exists())
+    if (missing) Text("Fichier introuvable : la sonnerie du téléphone sera utilisée à la place.", color = MaterialTheme.colorScheme.error)
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    Text(
+        "Le sélecteur de fichiers donne aussi accès à OneDrive si l'application OneDrive est installée. " +
+            "Le fichier est copié dans le réveil : il sonnera même sans connexion.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (a.sound == SoundSource.FILE && !missing && a.soundUri != null) ClipEditor(a, a.soundUri, onChange)
+
+    OutlinedTextField(
+        value = a.musicAppUrl ?: "",
+        onValueChange = { onChange(a.copy(musicAppUrl = it.trim().ifBlank { null })) },
+        label = { Text("Playlist à ouvrir après l'arrêt (optionnel)") },
+        placeholder = { Text("https://music.youtube.com/playlist?list=…") },
+        singleLine = true, modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        "Ouvre YouTube Music (ou sa version ReVanced) après « Arrêter le réveil », une fois le téléphone déverrouillé. " +
+            "Ce lien ne remplace jamais la sonnerie.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ClipEditor(a: Alarm, path: String, onChange: (Alarm) -> Unit) {
+    val duration = remember(path) { AudioFiles.duration(path) }
+    if (duration <= 1000) return
+    val end = if (a.clipEndMs in 1..duration) a.clipEndMs else duration
+    var range by remember(path, a.clipStartMs, end) { mutableStateOf(a.clipStartMs.toFloat()..end.toFloat()) }
+    Text("Extrait : ${Format.mmss(range.start.toLong())} → ${Format.mmss(range.endInclusive.toLong())} (durée totale ${Format.mmss(duration)})")
+    RangeSlider(
+        value = range,
+        onValueChange = { range = it },
+        valueRange = 0f..duration.toFloat(),
+        onValueChangeFinished = {
+            val s = range.start.toLong().coerceIn(0, duration - 1000)
+            val e = maxOf(range.endInclusive.toLong(), s + 1000).coerceAtMost(duration)
+            onChange(a.copy(clipStartMs = s, clipEndMs = if (e >= duration - 500) 0 else e))
+        },
+    )
+    ToggleRow(
+        "Répéter l'extrait en boucle", a.clipLoop,
+        subtitle = if (a.clipLoop) null else "Sinon : la lecture continue jusqu'à la fin du morceau puis reprend au début de l'extrait.",
+    ) { onChange(a.copy(clipLoop = it)) }
+    PreviewButton(path, range.start.toLong(), range.endInclusive.toLong())
+}
+
+@Composable
+private fun PreviewButton(path: String, startMs: Long, endMs: Long) {
+    val scope = rememberCoroutineScope()
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
+    OutlinedButton(onClick = click@{
+        player?.let { it.release(); player = null; return@click }
+        val mp = runCatching {
+            MediaPlayer().apply { setDataSource(path); prepare(); seekTo(startMs.toInt()); start() }
+        }.getOrNull() ?: return@click
+        player = mp
+        scope.launch {
+            while (player === mp) {
+                val done = runCatching { mp.currentPosition >= endMs || !mp.isPlaying }.getOrDefault(true)
+                if (done) { mp.release(); if (player === mp) player = null; break }
+                delay(100)
+            }
+        }
+    }) {
+        Icon(if (player != null) Icons.Default.Close else Icons.Default.PlayArrow, null)
+        Spacer(Modifier.width(8.dp))
+        Text(if (player != null) "Arrêter la préécoute" else "Préécouter l'extrait")
+    }
+}
+
+@Composable
+private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: () -> Unit) {
+    LabeledSlider("Volume initial", a.volumeStart, 0..100, " %") { onChange(a.copy(volumeStart = it)) }
+    LabeledSlider("Volume final", a.volumeEnd, 0..100, " %") { onChange(a.copy(volumeEnd = it)) }
+    LabeledSlider("Durée de progression", a.rampSeconds, 0..180, " s") { onChange(a.copy(rampSeconds = it)) }
+    ChipRow(RampCurve.entries, a.curve, { it.label() }) { onChange(a.copy(curve = it)) }
+    if (a.curve == RampCurve.CUSTOM) {
+        Text("Forme : ${if (a.customExponent < 1f) "monte vite au début" else "monte surtout à la fin"}", style = MaterialTheme.typography.bodySmall)
+        Slider(value = a.customExponent, onValueChange = { onChange(a.copy(customExponent = it)) }, valueRange = 0.3f..4f)
+    }
+    CurvePreview(a, Modifier.fillMaxWidth().height(110.dp))
+    Text(
+        "100 % correspond au volume « Alarme » du téléphone. Le réveil ne le modifie pas, sauf s'il est à zéro : " +
+            "il est alors réglé à 50 % le temps de la sonnerie.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FilledTonalButton(onClick = onTest) {
+        Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Enregistrer et tester maintenant")
+    }
+}
+
+@Composable
+private fun SnoozeEditor(a: Alarm, onChange: (Alarm) -> Unit) {
+    ToggleRow("Autoriser la relance", a.snoozeEnabled) { onChange(a.copy(snoozeEnabled = it)) }
+    if (!a.snoozeEnabled) return
+    LabeledSlider("Durée", a.snoozeMinutes, 1..30, " min") { onChange(a.copy(snoozeMinutes = it)) }
+    LabeledSlider("Nombre de relances", a.snoozeMax, 1..10, "") { onChange(a.copy(snoozeMax = it)) }
+    Text("Dernière sonnerie (bouton de relance masqué) :", style = MaterialTheme.typography.bodyMedium)
+    ChipRow(AfterLastSnooze.entries, a.afterLastSnooze, { it.label() }) { onChange(a.copy(afterLastSnooze = it)) }
+    Text(
+        "Exemple : " + SnoozePolicy.ringTimes(a).joinToString(" → ") { Format.minutes(it) },
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary,
+    )
+}
+
+@Composable
+private fun VibrationEditor(a: Alarm, onChange: (Alarm) -> Unit) {
+    val ctx = LocalContext.current
+    val hasVibrator = remember { Haptics.vibrator(ctx)?.hasVibrator() == true }
+    if (!hasVibrator) { Text("Cet appareil ne dispose pas de vibreur compatible."); return }
+    ChipRow(VibrationMode.entries, a.vibration, { it.label() }) { onChange(a.copy(vibration = it)) }
+    if (a.vibration == VibrationMode.OFF) return
+    ChipRow(VibrationPattern.entries, a.vibrationPattern, { it.label() }) {
+        onChange(a.copy(vibrationPattern = it)); Haptics.preview(ctx, it)
+    }
+    if (a.vibration == VibrationMode.SYNC) Text(
+        "L'intensité augmente avec le volume progressif (si le vibreur le permet).",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun ExceptionsEditor(a: Alarm, data: AppData, onChange: (Alarm) -> Unit) {
+    ToggleRow(
+        "Ne pas sonner les jours fériés", a.skipHolidays, subtitle = "Calendrier : ${data.settings.region.label}",
+    ) { onChange(a.copy(skipHolidays = it)) }
+    val mine = data.exceptions.filter { it.alarmId == null || it.alarmId == a.id }
+    if (mine.isEmpty()) {
+        Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis l'écran Calendrier.", style = MaterialTheme.typography.bodySmall)
+    } else {
+        Text("Exceptions qui s'appliquent :", style = MaterialTheme.typography.bodyMedium)
+        mine.forEach { Text("• " + describeException(it, data), style = MaterialTheme.typography.bodySmall) }
+    }
+}
+

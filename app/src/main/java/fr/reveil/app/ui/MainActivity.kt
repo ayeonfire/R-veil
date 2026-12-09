@@ -1,0 +1,97 @@
+package fr.reveil.app.ui
+
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.reveil.app.alarm.AlarmScheduler
+import fr.reveil.app.model.AppData
+import fr.reveil.app.ui.theme.LocalReduceMotion
+import fr.reveil.app.ui.theme.ReveilTheme
+import fr.reveil.app.ui.theme.isDark
+import fr.reveil.app.ui.theme.reduceMotion
+
+class MainActivity : ComponentActivity() {
+    private val vm: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        AlarmScheduler.rescheduleAll(this) // auto-réparation à chaque ouverture
+        setContent {
+            val data by vm.data.collectAsStateWithLifecycle()
+            val dark = isDark(data.settings.theme)
+            DisposableEffect(dark) {
+                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
+                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                enableEdgeToEdge(style, style)
+                onDispose { }
+            }
+            val reduce = remember { reduceMotion() }
+            ReveilTheme(data.settings.theme) {
+                CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun App(vm: MainViewModel, data: AppData) {
+    var route by rememberSaveable { mutableStateOf("list") }
+    BackHandler(enabled = route != "list") { route = "list" }
+    val reduce = LocalReduceMotion.current
+    AnimatedContent(
+        targetState = route,
+        transitionSpec = {
+            if (reduce) EnterTransition.None togetherWith ExitTransition.None
+            else fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+        },
+        label = "navigation",
+    ) { r ->
+        when {
+            r.startsWith("edit:") -> {
+                val idStr = r.removePrefix("edit:")
+                val initial = remember(r) {
+                    idStr.toIntOrNull()?.let { id -> data.alarms.firstOrNull { it.id == id } } ?: vm.newAlarm()
+                }
+                EditAlarmScreen(
+                    initial = initial, data = data, isNew = idStr == "new",
+                    onSave = { vm.save(it); route = "list" },
+                    onDelete = { vm.delete(it); route = "list" },
+                    onBack = { route = "list" },
+                    onPreview = vm::preview,
+                )
+            }
+            r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })
+            r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" })
+            else -> AlarmListScreen(
+                data = data,
+                onOpen = { route = "edit:$it" },
+                onAdd = { route = "edit:new" },
+                onCalendar = { route = "calendar" },
+                onSettings = { route = "settings" },
+                onToggle = vm::setEnabled,
+            )
+        }
+    }
+}

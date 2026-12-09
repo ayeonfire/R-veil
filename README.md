@@ -1,0 +1,32 @@
+# Réveil — application Android native (Kotlin / Jetpack Compose)
+
+**État honnête : le code n'a PAS encore été compilé.** L'environnement où il a été écrit n'avait ni SDK Android,
+ni Gradle, ni Internet. Aucun test n'a été exécuté. Le premier build peut révéler des erreurs de compilation
+à corriger (voir TESTS.md). Aucun APK n'est fourni tant qu'il n'a pas été compilé.
+
+## Obtenir l'APK sans rien installer (GitHub Actions, gratuit, ~10 min)
+1. Créez un compte sur github.com, puis **New repository** (privé, nom : `reveil`).
+2. Dézippez ce projet. Sur la page du dépôt : **Add file → Upload files**, glissez **tout le contenu** du dossier
+   `Reveil` (y compris le dossier caché `.github`), puis **Commit changes**.
+3. Onglet **Actions** → « Compiler l'APK » → attendez la coche verte (5 à 10 minutes).
+   En cas de croix rouge, ouvrez l'étape en erreur, copiez le message et renvoyez-le : il sera corrigé.
+4. Ouvrez l'exécution terminée → section **Artifacts** → téléchargez `Reveil-APK` (zip contenant `app-debug.apk`).
+
+Alternative : Android Studio (Ladybug ou plus récent) → Open → dossier du projet → Build › Build APK(s).
+
+## Installer sur le Realme 12 Pro+
+1. Copiez `app-debug.apk` sur le téléphone, ouvrez-le, autorisez « Installer des applications inconnues » pour
+   l'application utilisée (Fichiers/Chrome). Si Play Protect avertit : « Installer quand même » (APK signé en débogage).
+2. Ouvrez **Réveil**, acceptez les notifications.
+3. **Paramètres de l'app** : validez chaque ligne rouge (Notifications, Plein écran, Batterie sans restriction).
+4. Réglages Realme (intitulés variables) : Paramètres › Batterie › Réveil › *Sans restriction / autoriser l'activité en
+   arrière-plan* ; Applications › Réveil › *Démarrage automatique* activé ; verrouiller l'app dans les récentes (cadenas).
+5. Premier test : Paramètres › **Faire sonner dans 1 minute**, verrouillez l'écran, attendez. Puis testez une vraie alarme
+   à +2 minutes, et enfin après un redémarrage du téléphone.
+
+## Limites connues (voir SPECIFICATIONS.md)
+- YouTube Music ReVanced : aucune API publique ne permet de lancer une playlist comme sonnerie. Alternative livrée :
+  un lien de playlist ouvert **après** l'arrêt de l'alarme.
+- OneDrive : pas d'intégration Microsoft Graph (nécessite l'enregistrement d'une application Azure). Alternative livrée :
+  le sélecteur de fichiers Android donne accès à OneDrive ; le fichier est copié localement pour sonner hors ligne.
+- Aucun widget d'écran verrouillé n'est promis : notification discrète + icône d'alarme système.

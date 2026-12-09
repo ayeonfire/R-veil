@@ -1,0 +1,45 @@
+package fr.reveil.app.domain
+
+import java.time.Duration
+import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object Format {
+    private val timeF = DateTimeFormatter.ofPattern("HH:mm")
+    private val dayF = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
+    private val shortF = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.FRENCH)
+    private val dayNames = listOf("lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim.")
+
+    fun time(z: ZonedDateTime): String = z.format(timeF)
+    fun minutes(m: Int): String = "%02d:%02d".format(m / 60, m % 60)
+    fun shortDate(d: LocalDate): String = d.format(shortF)
+    fun mmss(ms: Long): String = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
+
+    fun dayLabel(d: LocalDate, today: LocalDate = LocalDate.now()): String = when (d) {
+        today -> "aujourd'hui"
+        today.plusDays(1) -> "demain"
+        else -> d.format(dayF)
+    }
+
+    fun remaining(from: ZonedDateTime, to: ZonedDateTime): String {
+        val mins = Duration.between(from, to).toMinutes().coerceAtLeast(0)
+        val d = mins / 1440
+        val h = (mins % 1440) / 60
+        val m = mins % 60
+        return buildString {
+            append("Dans ")
+            if (d > 0) append("$d j ")
+            if (d > 0 || h > 0) append("$h h ")
+            append("$m min")
+        }
+    }
+
+    fun days(set: Set<Int>): String = when (set) {
+        (1..7).toSet() -> "Tous les jours"
+        (1..5).toSet() -> "Du lundi au vendredi"
+        setOf(6, 7) -> "Week-end"
+        else -> set.sorted().joinToString(" ") { dayNames[it - 1] }
+    }
+}
