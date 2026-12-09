@@ -73,16 +73,16 @@ private fun App(vm: MainViewModel, data: AppData) {
             r.startsWith("edit:") -> {
                 val idStr = r.removePrefix("edit:")
                 val initial = remember(r) {
-                    idStr.toIntOrNull()?.let { id -> data.alarms.firstOrNull { it.id == id } } ?: vm.newAlarm()
+                    idStr.toIntOrNull()?.let { id -> vm.data.value.alarms.firstOrNull { it.id == id } } ?: vm.newAlarm()
                 }
-                EditAlarmScreen(
+                androidx.compose.runtime.key(r) { EditAlarmScreen(
                     initial = initial, data = data, isNew = idStr == "new",
                     onSave = { vm.save(it); route = "list" },
                     onDelete = { vm.delete(it); route = "list" },
                     onBack = { route = "list" },
                     onPreview = vm::preview,
-                    onDuplicate = { vm.duplicate(it); route = "list" },
-                )
+                    onDuplicate = { route = "edit:${vm.duplicate(it)}" },
+                ) }
             }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })
             r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" })

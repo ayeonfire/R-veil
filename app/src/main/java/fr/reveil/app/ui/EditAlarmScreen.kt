@@ -7,6 +7,7 @@ import android.content.Intent
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -96,8 +98,11 @@ fun EditAlarmScreen(
     onSave: (Alarm) -> Unit, onDelete: (Int) -> Unit, onBack: () -> Unit, onPreview: (Alarm) -> Unit,
     onDuplicate: (Alarm) -> Unit,
 ) {
-    var a by rememberSaveable(stateSaver = AlarmSaver) { mutableStateOf(initial) }
+    var a by rememberSaveable(initial.id, stateSaver = AlarmSaver) { mutableStateOf(initial) }
     var showTime by remember { mutableStateOf(false) }
+    var confirmExit by remember { mutableStateOf(false) }
+    val dirty = a != initial
+    BackHandler(enabled = dirty) { confirmExit = true }
     val next = remember(a, data) {
         NextOccurrence.next(a.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
     }
@@ -107,7 +112,7 @@ fun EditAlarmScreen(
         topBar = {
             TopAppBar(
                 title = { Text(if (isNew) "Nouvelle alarme" else "Modifier l'alarme") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+                navigationIcon = { IconButton(onClick = { if (dirty) confirmExit = true else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
                     if (!isNew) TextButton(onClick = { onDuplicate(a) }) { Text("Dupliquer") }
                     if (!isNew) IconButton(onClick = { onDelete(a.id) }) { Icon(Icons.Default.Delete, "Supprimer") }
@@ -164,6 +169,13 @@ fun EditAlarmScreen(
         }
     }
     if (showTime) TimeDialog(a.minuteOfDay, onDismiss = { showTime = false }) { a = a.copy(minuteOfDay = it) }
+    if (confirmExit) AlertDialog(
+        onDismissRequest = { confirmExit = false },
+        title = { Text("Enregistrer les modifications ?") },
+        text = { Text(error?.let { "Impossible d'enregistrer : $it" } ?: "Sans enregistrement, vos changements seront perdus.") },
+        confirmButton = { TextButton(enabled = error == null, onClick = { confirmExit = false; onSave(a.copy(enabled = true)) }) { Text("Enregistrer") } },
+        dismissButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Abandonner") } },
+    )
 }
 
 private fun withMode(a: Alarm, m: ScheduleMode): Alarm = when (m) {

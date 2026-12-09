@@ -39,9 +39,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AudioFiles.cleanup(ctx, data.value)
     }
 
-    fun duplicate(a: Alarm) {
+    /** Crée la copie et retourne son identifiant. */
+    fun duplicate(a: Alarm): Int {
         val copy = a.copy(id = newAlarm().id, label = (a.label.ifBlank { "Alarme" } + " (copie)").take(40), enabled = true)
         save(copy)
+        return copy.id
     }
 
     /** Relit l'agenda en arrière-plan puis reprogramme. */
