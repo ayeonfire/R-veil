@@ -111,7 +111,7 @@ fun EditAlarmScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isNew) "Nouvelle alarme" else "Modifier l'alarme") },
+                title = { Text(if (isNew) "Nouvelle alarme" else "Modifier") },
                 navigationIcon = { IconButton(onClick = { if (dirty) confirmExit = true else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
                     if (!isNew) TextButton(onClick = { onDuplicate(a) }) { Text("Dupliquer") }
@@ -136,13 +136,20 @@ fun EditAlarmScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // 1. Heure et nom
-            Text(
-                Format.minutes(a.minuteOfDay),
-                style = MaterialTheme.typography.displayLarge.copy(fontSize = 80.sp),
-                modifier = Modifier.fillMaxWidth().clickable { showTime = true }.padding(vertical = 4.dp),
-            )
             if (a.mode == ScheduleMode.EVEN_ODD) {
-                Text("Heure de base, utilisée seulement pour les jours « forcés ».", style = MaterialTheme.typography.bodySmall)
+                fun times(l: List<DayTime>) = l.map { Format.minutes(it.minuteOfDay) }.distinct().joinToString(" / ").ifEmpty { "—" }
+                Text("Semaines paires : ${times(a.evenWeek)}", style = MaterialTheme.typography.headlineSmall)
+                Text("Semaines impaires : ${times(a.oddWeek)}", style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "Les heures se règlent jour par jour dans « Planification » ci-dessous.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    Format.minutes(a.minuteOfDay),
+                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 80.sp),
+                    modifier = Modifier.fillMaxWidth().clickable { showTime = true }.padding(vertical = 4.dp),
+                )
             }
             OutlinedTextField(
                 value = a.label, onValueChange = { a = a.copy(label = it.take(40)) },
@@ -154,7 +161,7 @@ fun EditAlarmScreen(
                 color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium,
             )
 
-            Section("Planification", scheduleSummary(a), initiallyOpen = isNew) { ScheduleEditor(a) { a = it } }
+            Section("Planification", scheduleSummary(a), initiallyOpen = isNew || a.mode == ScheduleMode.EVEN_ODD) { ScheduleEditor(a) { a = it } }
             Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone") { SoundEditor(a) { a = it } }
             Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}") {
                 VolumeEditor(a, { a = it }, onTest = { onPreview(a.copy(enabled = true)) })
@@ -213,6 +220,9 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
             )
             WeekTimes("Semaines paires", a.evenWeek) { onChange(a.copy(evenWeek = it)) }
             WeekTimes("Semaines impaires", a.oddWeek) { onChange(a.copy(oddWeek = it)) }
+            var baseDialog by remember { mutableStateOf(false) }
+            OutlinedButton(onClick = { baseDialog = true }) { Text("Heure des jours forcés : ${Format.minutes(a.minuteOfDay)}") }
+            if (baseDialog) TimeDialog(a.minuteOfDay, onDismiss = { baseDialog = false }) { onChange(a.copy(minuteOfDay = it)) }
         }
         ScheduleMode.DATES -> {
             a.dates.sorted().forEach { d ->
@@ -232,7 +242,14 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
 @Composable
 private fun WeekTimes(title: String, list: List<DayTime>, onChange: (List<DayTime>) -> Unit) {
     var editDay by remember { mutableStateOf<Int?>(null) }
-    Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+    var allDialog by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+        if (list.isNotEmpty()) TextButton(onClick = { allDialog = true }) { Text("Même heure partout") }
+    }
+    if (allDialog) TimeDialog(list.firstOrNull()?.minuteOfDay ?: (7 * 60), onDismiss = { allDialog = false }) { m ->
+        onChange(list.map { it.copy(minuteOfDay = m) })
+    }
     (1..7).forEach { d ->
         val entry = list.firstOrNull { it.day == d }
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
