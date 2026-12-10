@@ -4,6 +4,17 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.5", "10 déc. 2026", listOf(
+            "L'APK s'appelle désormais Horloge-debug.apk.",
+            "Alarmes triées du réveil le plus proche (en haut) au plus lointain (en bas).",
+            "Appui long sur une alarme : sélection multiple (activer, désactiver, dupliquer, supprimer).",
+            "Sonneries : téléphone, carillon intégré, fichier audio ou playlist. La playlist n'est lancée que si « Playlist » est la source choisie.",
+            "Écoute de la montée du volume sans enregistrer l'alarme.",
+            "Minuteurs : durées de démarrage rapide personnalisables et sonnerie au choix.",
+            "Chronomètre : signal sonore (une fois ou répété) avec sonnerie au choix, même application fermée.",
+            "Sauvegarde : bouton « Envoyer vers… » compatible OneDrive (liste de partage Android).",
+            "Calendrier : le fond coloré n'indique que les jours marqués à la main ; les jours couverts par une exception avancée ont un contour.",
+        )),
         Entry("1.4", "10 déc. 2026", listOf(
             "Suppression de l'accès aux notifications (jugé sensible par Google Play Protect) : le lancement de la musique utilise la touche Lecture standard.",
             "L'application devient « Horloge » : réveil + minuteurs + chronomètre (barre de navigation en bas).",

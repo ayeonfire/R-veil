@@ -98,6 +98,7 @@ private fun App(vm: MainViewModel, data: AppData) {
                 onSettings = { route = "settings" },
                 onToggle = vm::setEnabled,
                 onSkipNext = vm::skipNext,
+                onBulk = vm::bulk,
                 bottomBar = bottom,
             )
         }

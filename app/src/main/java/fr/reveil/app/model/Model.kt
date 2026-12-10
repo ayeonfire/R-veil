@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 enum class ScheduleMode { ONCE, WEEKLY, EVEN_ODD, DATES }
 
 @Serializable
-enum class SoundSource { SYSTEM, BUNDLED, FILE }
+enum class SoundSource { SYSTEM, BUNDLED, FILE, PLAYLIST }
 
 @Serializable
 enum class RampCurve { LINEAR, SOFT, ACCELERATED, CUSTOM }
@@ -114,6 +114,10 @@ data class CalendarException(
 @Serializable
 data class Snooze(val alarmId: Int, val count: Int, val triggerAtMillis: Long)
 
+/** Son choisi pour les minuteurs ou le chronomètre (la playlist n'est possible que pour les alarmes). */
+@Serializable
+data class SoundChoice(val source: SoundSource = SoundSource.SYSTEM, val uri: String? = null, val name: String? = null)
+
 @Serializable
 data class AppSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
@@ -137,6 +141,13 @@ data class AppSettings(
     val ringTheme: RingTheme = RingTheme.NIGHT,
     /** Notification du prochain réveil, affichée seulement s'il sonne dans moins de 24 h. */
     val showNextAlarm24h: Boolean = true,
+    /** Durées (secondes) des boutons « démarrage rapide » des minuteurs. */
+    val quickTimers: List<Int> = listOf(60, 180, 300, 600, 900, 1800, 3600),
+    val timerSound: SoundChoice = SoundChoice(),
+    val swSound: SoundChoice = SoundChoice(SoundSource.BUNDLED, null, "Carillon intégré"),
+    /** Signal sonore du chronomètre : 0 = aucun. */
+    val swSignalSeconds: Int = 0,
+    val swSignalRepeat: Boolean = false,
 )
 
 /** Jour marqué à la main dans le calendrier : congé (ne pas sonner) ou jour forcé (sonner quand même). */

@@ -4,7 +4,11 @@ package fr.reveil.app.ui
 
 import android.app.Activity
 import android.content.Intent
+import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.os.SystemClock
+import fr.reveil.app.alarm.AlarmSounds
+import fr.reveil.app.domain.VolumeRamp
 import android.media.RingtoneManager
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -339,38 +343,50 @@ private fun SoundEditor(a: Alarm, onChange: (Alarm) -> Unit) {
             )
             SoundSource.FILE -> filePicker.launch(arrayOf("audio/*"))
             SoundSource.BUNDLED -> onChange(a.copy(sound = SoundSource.BUNDLED, soundUri = null, soundName = "Carillon intégré", clipStartMs = 0, clipEndMs = 0))
+            SoundSource.PLAYLIST -> if (a.sound != SoundSource.PLAYLIST) {
+                onChange(a.copy(sound = SoundSource.PLAYLIST, soundUri = null, soundName = "Playlist YouTube Music", clipStartMs = 0, clipEndMs = 0, musicAtRing = true))
+            }
         }
+    }
+
+    if (a.sound == SoundSource.PLAYLIST) {
+        PlaylistEditor(a, onChange)
+        return
     }
     Text("Sélection : ${a.soundName ?: "sonnerie d'alarme du téléphone"}", style = MaterialTheme.typography.bodyMedium)
     val missing = a.sound == SoundSource.FILE && (a.soundUri == null || !File(a.soundUri).exists())
     if (missing) Text("Fichier introuvable : la sonnerie du téléphone sera utilisée à la place.", color = MaterialTheme.colorScheme.error)
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Text(
+    if (a.sound == SoundSource.FILE) Text(
         "Le sélecteur de fichiers donne aussi accès à OneDrive si l'application OneDrive est installée. " +
-            "Le fichier est copié dans le réveil : il sonnera même sans connexion.",
+            "Le fichier est copié dans l'application : il sonnera même sans connexion.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (a.sound == SoundSource.FILE && !missing && a.soundUri != null) ClipEditor(a, a.soundUri, onChange)
+}
 
+@Composable
+private fun PlaylistEditor(a: Alarm, onChange: (Alarm) -> Unit) {
+    val ctx = LocalContext.current
     OutlinedTextField(
         value = a.musicAppUrl ?: "",
         onValueChange = { onChange(a.copy(musicAppUrl = it.trim().ifBlank { null })) },
-        label = { Text("Playlist à ouvrir après l'arrêt (optionnel)") },
-        placeholder = { Text("https://music.youtube.com/playlist?list=…") },
+        label = { Text("Lien de la playlist") },
+        placeholder = { Text("https://music.youtube.com/watch?v=…&list=…") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     if (!a.musicAppUrl.isNullOrBlank()) OutlinedButton(onClick = {
         MusicLauncher.testSequence(ctx, a.musicAppUrl.trim()) { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
     }) { Text("Tester le lancement complet (11 s)") }
-    if (!a.musicAppUrl.isNullOrBlank()) ToggleRow(
+    ToggleRow(
         "Lancer la playlist dès la sonnerie", a.musicAtRing,
-        subtitle = if (a.musicAtRing) "La sonnerie ci-dessus reste le secours : elle se coupe seule dès que la musique joue."
+        subtitle = if (a.musicAtRing) "La sonnerie du téléphone sert de secours : elle se coupe seule dès que la musique joue."
         else "Sinon la playlist s'ouvre après « Arrêter le réveil ».",
     ) { onChange(a.copy(musicAtRing = it)) }
     Text(
-        "Utilisez un lien de lecture (music.youtube.com/watch?v=…&list=…) plutôt qu'une simple page de playlist. " +
-            "Le démarrage de la lecture dépend de YouTube Music : le réveil ne peut pas le garantir.",
+        "Utilisez un lien de lecture (music.youtube.com/watch?v=…&list=…). Le démarrage de la lecture dépend de YouTube Music : " +
+            "le réveil ne peut pas le garantir, d'où la sonnerie de secours. L'application utilisée se choisit dans Paramètres.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -435,6 +451,7 @@ private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: () -> Unit
         Slider(value = a.customExponent, onValueChange = { onChange(a.copy(customExponent = it)) }, valueRange = 0.3f..4f)
     }
     CurvePreview(a, Modifier.fillMaxWidth().height(110.dp))
+    RampPreview(a)
     Text(
         "100 % correspond au volume « Alarme » du téléphone. Le réveil ne le modifie pas, sauf s'il est à zéro : " +
             "il est alors réglé à 50 % le temps de la sonnerie.",
@@ -497,3 +514,61 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, onChange: (Alarm) -> Unit)
     }
 }
 
+
+/** Écoute la montée du volume sans enregistrer l'alarme ni afficher l'écran de réveil. */
+@Composable
+private fun RampPreview(a: Alarm) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val current by rememberUpdatedState(a)
+    var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var level by remember { mutableStateOf(0f) }
+    fun stop() {
+        job?.cancel(); job = null
+        player?.let { runCatching { it.stop() }; runCatching { it.release() } }
+        player = null
+    }
+    DisposableEffect(Unit) { onDispose { stop() } }
+    OutlinedButton(onClick = click@{
+        if (player != null) { stop(); return@click }
+        var mp: MediaPlayer? = null
+        for (u in AlarmSounds.candidates(ctx, current.sound, current.soundUri)) {
+            mp = runCatching {
+                MediaPlayer().apply {
+                    setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build())
+                    setDataSource(ctx, u); isLooping = true; prepare()
+                }
+            }.getOrNull()
+            if (mp != null) break
+        }
+        val started = mp
+        if (started == null) { Toast.makeText(ctx, "Aucun son lisible", Toast.LENGTH_SHORT).show(); return@click }
+        val from = if (current.sound == SoundSource.FILE) current.clipStartMs.toInt() else 0
+        if (from > 0) started.seekTo(from)
+        val g0 = VolumeRamp.playerGain(VolumeRamp.level(current, 0))
+        started.setVolume(g0, g0); started.start(); player = started
+        val t0 = SystemClock.elapsedRealtime()
+        job = scope.launch {
+            while (true) {
+                val el = SystemClock.elapsedRealtime() - t0
+                level = VolumeRamp.level(current, el)
+                val g = VolumeRamp.playerGain(level)
+                runCatching { started.setVolume(g, g) }
+                if (el > current.rampSeconds * 1000L + 3000L) break
+                delay(100)
+            }
+            stop()
+        }
+    }) {
+        Icon(if (player != null) Icons.Default.Close else Icons.Default.PlayArrow, null)
+        Spacer(Modifier.width(8.dp))
+        Text(if (player != null) "Arrêter l'écoute" else "Écouter la montée du volume")
+    }
+    if (player != null) {
+        LinearProgressIndicator(progress = { level.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+        Text("Volume : ${(level * 100).toInt()} % (durée du test : progression + 3 s)", style = MaterialTheme.typography.bodySmall)
+    } else {
+        Text("L'écoute utilise le volume « Alarme » actuel du téléphone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

@@ -17,6 +17,11 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = context.reveil.store
         if (intent.action == AlarmScheduler.ACTION_REFRESH) { NextAlarmDisplay.refresh(context); return }
+        if (intent.action == AlarmScheduler.ACTION_SW_SIGNAL) {
+            AlarmService.start(context, AlarmScheduler.SW_RING_ID, 0)
+            AlarmScheduler.rescheduleAll(context) // programme le signal suivant s'il est répété
+            return
+        }
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, Int.MIN_VALUE)
         if (id == Int.MIN_VALUE) return
         when (intent.action) {

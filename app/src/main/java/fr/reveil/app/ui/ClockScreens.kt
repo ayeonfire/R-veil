@@ -126,6 +126,8 @@ fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> U
         now = System.currentTimeMillis()
     }
     var adding by remember { mutableStateOf(false) }
+    var editQuick by remember { mutableStateOf(false) }
+    var addQuick by remember { mutableStateOf(false) }
     Scaffold(
         topBar = { TopAppBar(title = { Text("Minuteur", fontWeight = FontWeight.SemiBold) }) },
         bottomBar = bottomBar,
@@ -142,13 +144,28 @@ fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> U
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                Text("Démarrage rapide", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    listOf(1, 3, 5, 10, 15, 30, 60).forEach { m ->
-                        FilterChip(selected = false, onClick = { vm.timerAdd(m * 60_000L, "", true) }, label = { Text("$m min") })
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Démarrage rapide", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+                    TextButton(onClick = { editQuick = !editQuick }) { Text(if (editQuick) "Terminé" else "Personnaliser") }
+                }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    data.settings.quickTimers.forEach { sec ->
+                        FilterChip(
+                            selected = editQuick,
+                            onClick = {
+                                if (editQuick) vm.updateSettings { s -> s.copy(quickTimers = s.quickTimers - sec) }
+                                else vm.timerAdd(sec * 1000L, "", true)
+                            },
+                            label = { Text(fmtQuick(sec) + if (editQuick) "  ✕" else "") },
+                        )
                     }
+                    if (editQuick) FilterChip(selected = false, onClick = { addQuick = true }, label = { Text("+ Ajouter") })
+                }
+                if (editQuick) Text("Touchez une durée pour la retirer, ou ajoutez la vôtre.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                Section("Sonnerie des minuteurs", data.settings.timerSound.name ?: "Sonnerie d'alarme du téléphone") {
+                    SoundChoiceEditor(data.settings.timerSound) { c -> vm.updateSettings { it.copy(timerSound = c) } }
                 }
             }
             if (data.timers.isEmpty()) item {
@@ -158,6 +175,39 @@ fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> U
         }
     }
     if (adding) NewTimerDialog(onDismiss = { adding = false }) { ms, label -> vm.timerAdd(ms, label, true); adding = false }
+    if (addQuick) DurationDialog(onDismiss = { addQuick = false }) { sec ->
+        vm.updateSettings { s -> s.copy(quickTimers = (s.quickTimers + sec).distinct().sorted()) }
+        addQuick = false
+    }
+}
+
+fun fmtQuick(sec: Int): String = when {
+    sec % 3600 == 0 -> "${sec / 3600} h"
+    sec % 60 == 0 -> "${sec / 60} min"
+    sec > 60 -> "${sec / 60} min ${sec % 60} s"
+    else -> "$sec s"
+}
+
+@Composable
+private fun DurationDialog(onDismiss: () -> Unit, onCreate: (Int) -> Unit) {
+    var m by remember { mutableStateOf("2") }
+    var s by remember { mutableStateOf("0") }
+    fun n(x: String) = x.filter { it.isDigit() }.take(3).toIntOrNull() ?: 0
+    val sec = n(m) * 60 + n(s)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Nouvelle durée rapide") },
+        text = {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(m, { m = it.filter { c -> c.isDigit() }.take(3) }, label = { Text("min") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+                OutlinedTextField(s, { s = it.filter { c -> c.isDigit() }.take(2) }, label = { Text("s") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.weight(1f))
+            }
+        },
+        confirmButton = { TextButton(enabled = sec > 0, onClick = { onCreate(sec) }) { Text("Ajouter") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
 }
 
 @Composable
@@ -271,6 +321,20 @@ fun StopwatchScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () 
                 ) { Text(if (running) "Pause" else if (elapsed > 0) "Reprendre" else "Démarrer", fontSize = 18.sp) }
             }
             LazyColumn(Modifier.fillMaxWidth().padding(top = 24.dp)) {
+                item {
+                    val st = data.settings
+                    Section("Signal sonore", if (st.swSignalSeconds > 0) "après ${fmtQuick(st.swSignalSeconds)}" + (if (st.swSignalRepeat) ", répété" else "") else "désactivé") {
+                        ToggleRow("Émettre un signal pendant le chrono", st.swSignalSeconds > 0) { on ->
+                            vm.updateSettings { it.copy(swSignalSeconds = if (on) 300 else 0) }
+                        }
+                        if (st.swSignalSeconds > 0) {
+                            LabeledSlider("Signal après", st.swSignalSeconds / 60, 1..120, " min") { m -> vm.updateSettings { it.copy(swSignalSeconds = m * 60) } }
+                            ToggleRow("Répéter à chaque intervalle", st.swSignalRepeat) { r -> vm.updateSettings { it.copy(swSignalRepeat = r) } }
+                            SoundChoiceEditor(st.swSound) { c -> vm.updateSettings { it.copy(swSound = c) } }
+                            Text("Le signal sonne même application fermée, tant que le chronomètre tourne.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
                 val laps = sw.laps
                 itemsIndexed(laps.reversed()) { i, total ->
                     val idx = laps.size - i

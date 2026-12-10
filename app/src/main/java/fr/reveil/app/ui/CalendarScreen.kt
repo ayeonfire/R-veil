@@ -95,6 +95,8 @@ private data class DayInfo(
     val holiday: String?,
     val leave: Boolean,
     val force: Boolean,
+    val markLeave: Boolean,
+    val markForce: Boolean,
     val agenda: List<String>,
     val labels: List<String>,
     val rings: List<String>,
@@ -111,6 +113,8 @@ private fun dayInfo(data: AppData, d: LocalDate): DayInfo {
         holiday = FrenchHolidays.nameOf(d, data.settings.region),
         leave = markSkip || manual.any { it.kind == ExceptionKind.SKIP },
         force = markForce || manual.any { it.kind == ExceptionKind.FORCE },
+        markLeave = markSkip,
+        markForce = markForce,
         agenda = data.calendarSkips.filter { it.date == iso }.map { it.title },
         labels = manual.map { it.label.ifBlank { it.kind.label() } },
         rings = data.alarms.filter { it.enabled }.mapNotNull { a ->
@@ -225,7 +229,7 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                         )
                     }
                 }
-                Text("Fond grisé = semaine paire (ISO).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Fond coloré = jour marqué ici · contour = exception avancée · fond grisé de la ligne = semaine paire (ISO).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item { MarksSummary(data, vm) }
             focus?.let { f ->
@@ -238,9 +242,9 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                                 fontWeight = FontWeight.SemiBold,
                             )
                             info.holiday?.let { Text("Férié : $it", color = MaterialTheme.colorScheme.tertiary) }
-                            if (info.leave) Text("Congé : les alarmes ne sonnent pas", color = SoftRed)
-                            if (info.force) Text("Jour forcé : les alarmes sonnent", color = SoftGreen)
-                            info.labels.forEach { Text("Exception : $it", color = MaterialTheme.colorScheme.secondary) }
+                            if (info.markLeave) Text("Congé : les alarmes ne sonnent pas (touchez le jour pour retirer)", color = SoftRed)
+                            if (info.markForce) Text("Jour forcé : les alarmes sonnent (touchez le jour pour retirer)", color = SoftGreen)
+                            info.labels.forEach { Text("Exception avancée : $it (à modifier dans « Exceptions avancées » ci-dessous)", color = MaterialTheme.colorScheme.secondary) }
                             info.agenda.forEach { Text("Agenda : $it", color = MaterialTheme.colorScheme.secondary) }
                             if (info.rings.isEmpty()) Text("Aucune alarme ce jour-là", color = MaterialTheme.colorScheme.onSurfaceVariant)
                             info.rings.forEach { Text("⏰ $it") }
@@ -362,11 +366,16 @@ private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: 
     val cs = MaterialTheme.colorScheme
     val leave = info?.leave == true && Dot.LEAVE in visible
     val force = info?.force == true && Dot.FORCE in visible
-    val bg = when { leave -> SoftRed.copy(alpha = 0.30f); force -> SoftGreen.copy(alpha = 0.40f); else -> Color.Transparent }
+    // Fond coloré = jour marqué à la main (modifiable en touchant). Contour = couvert par une exception avancée / agenda.
+    val markL = info?.markLeave == true && Dot.LEAVE in visible
+    val markF = info?.markForce == true && Dot.FORCE in visible
+    val bg = when { markL -> SoftRed.copy(alpha = 0.30f); markF -> SoftGreen.copy(alpha = 0.40f); else -> Color.Transparent }
+    val exRing = when { leave && !markL -> SoftRed; force && !markF -> SoftGreen; else -> null }
     Box(
         modifier.height(54.dp).padding(2.dp).clip(RoundedCornerShape(14.dp)).background(bg)
             .then(
-                if (today) Modifier.border(BorderStroke(1.5.dp, cs.secondary), RoundedCornerShape(14.dp))
+                if (exRing != null) Modifier.border(BorderStroke(1.5.dp, exRing), RoundedCornerShape(14.dp))
+                else if (today) Modifier.border(BorderStroke(1.5.dp, cs.secondary), RoundedCornerShape(14.dp))
                 else if (focused) Modifier.border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(14.dp)) else Modifier,
             ),
         contentAlignment = Alignment.Center,

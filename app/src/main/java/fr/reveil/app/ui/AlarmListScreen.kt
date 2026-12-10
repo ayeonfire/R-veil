@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 
 package fr.reveil.app.ui
 
@@ -8,11 +8,15 @@ import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,13 +30,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -55,7 +64,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -70,6 +81,7 @@ import fr.reveil.app.model.ScheduleMode
 import fr.reveil.app.model.SoundSource
 import fr.reveil.app.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.delay
+import java.time.Instant
 import java.time.ZonedDateTime
 
 @Composable
@@ -81,10 +93,12 @@ fun AlarmListScreen(
     onSettings: () -> Unit,
     onToggle: (Int, Boolean) -> Unit,
     onSkipNext: (Int) -> Unit,
+    onBulk: (BulkAction, Set<Int>) -> Unit,
     bottomBar: @Composable () -> Unit,
 ) {
     NotificationPermissionRequest()
     val ctx = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val resume = rememberOnResumeCounter()
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     LaunchedEffect(resume) { while (true) { now = ZonedDateTime.now(); delay(20_000) } }
@@ -94,19 +108,54 @@ fun AlarmListScreen(
     val warnings = remember(resume, next) { ctx.batteryWarnings(next, now) }
     var askOff by remember { mutableStateOf<Alarm?>(null) }
 
+    // Du réveil le plus proche (en haut) au plus lointain (en bas) ; les alarmes sans prochaine sonnerie à la fin.
+    val sorted = remember(data, now) {
+        val nextMap = data.alarms.associate { it.id to NextOccurrence.nextForAlarm(it, data, now)?.toInstant() }
+        data.alarms.sortedWith(
+            compareBy<Alarm>({ nextMap[it.id] == null }, { nextMap[it.id] ?: Instant.MAX }, { it.minuteOfDay }),
+        )
+    }
+
+    var selected by remember { mutableStateOf(setOf<Int>()) }
+    val selecting = selected.isNotEmpty()
+    var menu by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    BackHandler(enabled = selecting) { selected = emptySet() }
+    // Les alarmes supprimées ne restent pas sélectionnées.
+    LaunchedEffect(data.alarms.size) { selected = selected.filter { id -> data.alarms.any { it.id == id } }.toSet() }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Réveil", fontWeight = FontWeight.SemiBold) },
-                actions = {
-                    IconButton(onClick = onCalendar) { Icon(Icons.Default.DateRange, "Calendrier") }
-                    IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Paramètres") }
-                },
-            )
+            if (selecting) {
+                TopAppBar(
+                    title = { Text("${selected.size} sélectionnée(s)") },
+                    navigationIcon = { IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Default.Close, "Annuler la sélection") } },
+                    actions = {
+                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Supprimer") }
+                        Box {
+                            TextButton(onClick = { menu = true }) { Text("Plus") }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Activer") }, onClick = { menu = false; onBulk(BulkAction.ENABLE, selected); selected = emptySet() })
+                                DropdownMenuItem(text = { Text("Désactiver") }, onClick = { menu = false; onBulk(BulkAction.DISABLE, selected); selected = emptySet() })
+                                DropdownMenuItem(text = { Text("Dupliquer") }, onClick = { menu = false; onBulk(BulkAction.DUPLICATE, selected); selected = emptySet() })
+                                DropdownMenuItem(text = { Text("Tout sélectionner") }, onClick = { menu = false; selected = data.alarms.map { it.id }.toSet() })
+                            }
+                        }
+                    },
+                )
+            } else {
+                TopAppBar(
+                    title = { Text("Réveil", fontWeight = FontWeight.SemiBold) },
+                    actions = {
+                        IconButton(onClick = onCalendar) { Icon(Icons.Default.DateRange, "Calendrier") }
+                        IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Paramètres") }
+                    },
+                )
+            }
         },
         bottomBar = bottomBar,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            if (!selecting) ExtendedFloatingActionButton(
                 text = { Text("Ajouter") },
                 icon = { Icon(Icons.Default.Add, null) },
                 onClick = onAdd,
@@ -132,16 +181,28 @@ fun AlarmListScreen(
                     Modifier.fillMaxWidth().padding(32.dp), textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            } else if (!selecting) item(key = "hint") {
+                Text("Appui long sur une alarme : sélection multiple, suppression…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            items(data.alarms.sortedWith(compareBy({ !it.enabled }, { it.minuteOfDay })), key = { it.id }) { a ->
+            items(sorted, key = { it.id }) { a ->
                 AlarmCard(
-                    a, data, now, onClick = { onOpen(a.id) },
+                    a, data, now, selecting = selecting, isSelected = a.id in selected,
+                    onClick = { if (selecting) selected = if (a.id in selected) selected - a.id else selected + a.id else onOpen(a.id) },
+                    onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); selected = selected + a.id },
                     onToggle = { on -> if (!on && a.mode != ScheduleMode.ONCE) askOff = a else onToggle(a.id, on) },
                     modifier = Modifier.animateItem(),
                 )
             }
         }
     }
+
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Supprimer ${selected.size} alarme(s) ?") },
+        text = { Text("Cette action est définitive (vous pouvez restaurer une sauvegarde).") },
+        confirmButton = { TextButton(onClick = { onBulk(BulkAction.DELETE, selected); selected = emptySet(); confirmDelete = false }) { Text("Supprimer") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Annuler") } },
+    )
 
     askOff?.let { a ->
         val n = NextOccurrence.nextForAlarm(a, data, now)
@@ -242,7 +303,8 @@ private fun WarningCard(text: String, action: String?, onFix: () -> Unit) {
 
 @Composable
 private fun AlarmCard(
-    a: Alarm, data: AppData, now: ZonedDateTime, onClick: () -> Unit, onToggle: (Boolean) -> Unit, modifier: Modifier,
+    a: Alarm, data: AppData, now: ZonedDateTime, selecting: Boolean, isSelected: Boolean,
+    onClick: () -> Unit, onLongClick: () -> Unit, onToggle: (Boolean) -> Unit, modifier: Modifier,
 ) {
     val next = remember(a, data, now) { NextOccurrence.nextForAlarm(a, data, now) }
     val reduce = LocalReduceMotion.current
@@ -255,16 +317,25 @@ private fun AlarmCard(
     val badges = buildList {
         if (a.mode == ScheduleMode.EVEN_ODD) add("pair/impair")
         if (a.skipHolidays) add("fériés exclus")
-        if (a.sound == SoundSource.FILE) add(if (a.clipStartMs > 0 || a.clipEndMs > 0) "extrait musical" else "musique")
+        when (a.sound) {
+            SoundSource.FILE -> add(if (a.clipStartMs > 0 || a.clipEndMs > 0) "extrait musical" else "musique")
+            SoundSource.PLAYLIST -> add("playlist")
+            else -> Unit
+        }
         if (data.exceptions.any { it.alarmId == a.id }) add("exceptions")
     }
     Card(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().scale(scale),
+        modifier = modifier.fillMaxWidth().scale(scale).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        ),
     ) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selecting) {
+                Checkbox(checked = isSelected, onCheckedChange = null)
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f).alpha(if (a.enabled) 1f else 0.5f)) {
                 Text(shownTime, style = MaterialTheme.typography.displayMedium)
                 if (a.label.isNotBlank()) Text(a.label, style = MaterialTheme.typography.titleMedium)
@@ -275,7 +346,7 @@ private fun AlarmCard(
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(
+            if (!selecting) Switch(
                 checked = a.enabled,
                 onCheckedChange = { if (!reduce) pulse = true; onToggle(it) },
                 colors = SwitchDefaults.colors(checkedTrackColor = MaterialTheme.colorScheme.secondary),

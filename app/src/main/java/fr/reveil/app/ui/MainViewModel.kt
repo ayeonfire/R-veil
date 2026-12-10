@@ -132,12 +132,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ----- Chronomètre (basé sur l'heure réelle : continue de tourner application fermée) -----
+    fun exportJsonText(): String = store.exportJson()
+
+    fun bulk(action: BulkAction, ids: Set<Int>) {
+        when (action) {
+            BulkAction.ENABLE -> ids.forEach { setEnabled(it, true) }
+            BulkAction.DISABLE -> ids.forEach { setEnabled(it, false) }
+            BulkAction.DUPLICATE -> ids.forEach { id -> data.value.alarms.firstOrNull { it.id == id }?.let { duplicate(it) } }
+            BulkAction.DELETE -> ids.forEach { delete(it) }
+        }
+    }
+
     fun swToggle() {
         val now = System.currentTimeMillis()
         store.update { d ->
             val s = d.stopwatch
             d.copy(stopwatch = if (s.startedAt > 0) s.copy(accumMs = s.accumMs + (now - s.startedAt), startedAt = 0) else s.copy(startedAt = now))
         }
+        AlarmScheduler.rescheduleAll(ctx)
     }
 
     fun swLap() {
@@ -148,7 +160,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun swReset() { store.update { d -> d.copy(stopwatch = Stopwatch()) } }
+    fun swReset() { store.update { d -> d.copy(stopwatch = Stopwatch()) }; AlarmScheduler.rescheduleAll(ctx) }
 
     /** Relit l'agenda en arrière-plan puis reprogramme. */
     fun refreshCalendar() {
@@ -229,3 +241,5 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 fun nextDateFor(minuteOfDay: Int): LocalDate = OnceDate.next(minuteOfDay)
 
 const val SKIP_ONCE_LABEL = "Sautée une fois"
+
+enum class BulkAction { ENABLE, DISABLE, DUPLICATE, DELETE }

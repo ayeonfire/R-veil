@@ -27,6 +27,7 @@ fun SoundSource.label() = when (this) {
     SoundSource.SYSTEM -> "Sonnerie du téléphone"
     SoundSource.BUNDLED -> "Carillon intégré"
     SoundSource.FILE -> "Fichier audio"
+    SoundSource.PLAYLIST -> "Playlist"
 }
 
 fun RampCurve.label() = when (this) {

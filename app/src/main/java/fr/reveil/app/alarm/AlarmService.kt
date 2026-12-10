@@ -51,6 +51,7 @@ class AlarmService : Service() {
         val snoozeMinutes: Int,
         val musicUrl: String?,
         val musicAtRing: Boolean = false,
+        val isSignal: Boolean = false,
         val snoozesLeft: Int = 0,
         val isTimer: Boolean = false,
         val preview: Boolean,
@@ -99,6 +100,9 @@ class AlarmService : Service() {
     private var playTries = 0
     private var lastPlayTry = 0L
 
+    /** La playlist n'est utilisée que si la source choisie est « Playlist ». */
+    private val musicOn: Boolean get() = alarm.sound == SoundSource.PLAYLIST && !alarm.musicAppUrl.isNullOrBlank()
+
     private val alarmAttributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -136,9 +140,18 @@ class AlarmService : Service() {
             startForegroundCompat()
             return
         }
-        alarm = stored ?: if (AlarmScheduler.isTimerRing(id)) {
-            Alarm(id = id, label = labelOf(null, id), snoozeEnabled = false, volumeStart = 60, rampSeconds = 8, afterLastSnooze = fr.reveil.app.model.AfterLastSnooze.AUTO_STOP)
-        } else Alarm(id = id, label = labelOf(null, id))
+        val cfg = reveil.store.data.value.settings
+        alarm = stored ?: when {
+            AlarmScheduler.isTimerRing(id) -> Alarm(
+                id = id, label = labelOf(null, id), snoozeEnabled = false, volumeStart = 60, rampSeconds = 8,
+                sound = cfg.timerSound.source, soundUri = cfg.timerSound.uri,
+            )
+            id == AlarmScheduler.SW_RING_ID -> Alarm(
+                id = id, label = labelOf(null, id), snoozeEnabled = false, volumeStart = 90, volumeEnd = 100, rampSeconds = 0,
+                sound = cfg.swSound.source, soundUri = cfg.swSound.uri,
+            )
+            else -> Alarm(id = id, label = labelOf(null, id))
+        }
         snoozeCount = count
         preview = intent.getBooleanExtra(EXTRA_PREVIEW, false)
         state.value = RingState(
@@ -146,8 +159,9 @@ class AlarmService : Service() {
             label = labelOf(stored, id),
             canSnooze = SnoozePolicy.canSnooze(alarm, count),
             snoozeMinutes = alarm.snoozeMinutes,
-            musicUrl = alarm.musicAppUrl,
-            musicAtRing = alarm.musicAtRing,
+            musicUrl = if (musicOn) alarm.musicAppUrl else null,
+            musicAtRing = musicOn && alarm.musicAtRing,
+            isSignal = id == AlarmScheduler.SW_RING_ID,
             snoozesLeft = (alarm.snoozeMax - count).coerceAtLeast(0),
             isTimer = AlarmScheduler.isTimerRing(id),
             preview = preview,
@@ -163,12 +177,14 @@ class AlarmService : Service() {
         updateVibration(VolumeRamp.level(alarm, 0))
         handler.post(tick)
         scheduleAutoStop()
+        if (id == AlarmScheduler.SW_RING_ID) handler.postDelayed({ dismiss() }, 8_000)
         if (preview) runCatching {
             startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
     private fun labelOf(a: Alarm?, id: Int): String {
+        if (id == AlarmScheduler.SW_RING_ID) return "Chronomètre : signal"
         if (AlarmScheduler.isTimerRing(id)) {
             val tid = AlarmScheduler.TIMER_RING_BASE - id
             val l = reveil.store.data.value.timers.firstOrNull { it.id == tid }?.label.orEmpty()
@@ -204,9 +220,9 @@ class AlarmService : Service() {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setFullScreenIntent(full, true)
             .setContentIntent(full)
             .addAction(0, "Arrêter", servicePi(ACTION_DISMISS, 2))
+        if (st?.isSignal != true) b.setFullScreenIntent(full, true) // un simple signal ne prend pas tout l'écran
         if (st?.canSnooze == true) b.addAction(0, "Relancer dans ${st.snoozeMinutes} min", servicePi(ACTION_SNOOZE, 3))
         return b.build()
     }
@@ -226,17 +242,7 @@ class AlarmService : Service() {
         playCurrentCandidate()
     }
 
-    private fun buildCandidates(): List<Uri> {
-        val bundled = Uri.parse("android.resource://$packageName/${R.raw.fallback_alarm}")
-        val sysDefault: Uri? = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-        val file: Uri? = alarm.soundUri?.let { File(it) }?.takeIf { it.exists() }?.let { Uri.fromFile(it) }
-        val chosenSystem: Uri? = alarm.soundUri?.let { Uri.parse(it) } ?: sysDefault
-        return when (alarm.sound) {
-            SoundSource.FILE -> listOfNotNull(file, sysDefault, bundled)
-            SoundSource.SYSTEM -> listOfNotNull(chosenSystem, sysDefault, bundled)
-            SoundSource.BUNDLED -> listOfNotNull(bundled, sysDefault)
-        }.distinct()
-    }
+    private fun buildCandidates(): List<Uri> = AlarmSounds.candidates(this, alarm.sound, alarm.soundUri)
 
     private fun playCurrentCandidate() {
         releasePlayer()
@@ -321,7 +327,7 @@ class AlarmService : Service() {
                     }
                 }
             }
-            if (alarm.musicAtRing && !musicTakeover) checkMusic(SystemClock.elapsedRealtime() - startedAt)
+            if (musicOn && alarm.musicAtRing && !musicTakeover) checkMusic(SystemClock.elapsedRealtime() - startedAt)
             if (alarm.vibration == VibrationMode.SYNC && !musicTakeover) updateVibration(level)
             handler.postDelayed(this, TICK_MS)
         }

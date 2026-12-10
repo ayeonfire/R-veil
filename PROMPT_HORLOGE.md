@@ -66,3 +66,12 @@ Alarme de secours si l'alarme n'est pas arrêtée ; écran Diagnostic (autorisat
 
 ## 9. Google Play Protect (leçon)
 Un APK installé hors Google Play qui demande des accès jugés sensibles déclenche l'avertissement « données sensibles / fraude ». **Ne pas utiliser** : accès aux notifications (NotificationListenerService), accessibilité, SMS. Rester sur des permissions simples. Si l'avertissement apparaît malgré tout : « Plus de détails » → « Installer quand même ».
+
+## 10. Précisions issues des itérations suivantes
+- Nom du fichier APK : `base { archivesName.set("Horloge") }` dans `app/build.gradle.kts` ; le workflow publie `app/build/outputs/apk/debug/*.apk` (joker, donc indépendant du nom).
+- **Sources de sonnerie d'une alarme** : sonnerie du téléphone, carillon intégré, fichier audio, playlist. La playlist n'est lancée que si elle est la source choisie (jamais avec les autres) ; la sonnerie du téléphone sert de secours.
+- Liste des alarmes **triée par prochaine sonnerie** (la plus proche en haut) ; appui long = sélection multiple (activer, désactiver, dupliquer, supprimer).
+- Écoute de la montée du volume sans enregistrer l'alarme.
+- Minuteurs : durées de démarrage rapide personnalisables, sonnerie au choix. Chronomètre : signal sonore optionnel (unique ou répété) avec sonnerie au choix.
+- **Sauvegarde vers OneDrive** : le sélecteur de création de fichier Android ne propose que les services qui l'implémentent (souvent seulement Google Drive). Prévoir en plus un bouton de **partage** (FileProvider + `ACTION_SEND`) : la liste de partage propose OneDrive.
+- Calendrier : distinguer visuellement les jours marqués à la main (fond coloré, modifiables d'un toucher) des jours couverts par une exception avancée ou l'agenda (contour), sinon l'utilisateur croit que le démarquage échoue.

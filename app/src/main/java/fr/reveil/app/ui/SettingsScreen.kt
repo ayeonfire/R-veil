@@ -136,9 +136,20 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
             }
             BackupGroup(vm) { message = it }
             Group("Sauvegarde manuelle") {
-                OutlinedButton(onClick = { exporter.launch("reveil-config.json") }) { Text("Exporter la configuration") }
+                OutlinedButton(onClick = { exporter.launch("horloge-config.json") }) { Text("Exporter la configuration (Drive, stockage…)") }
+                OutlinedButton(onClick = {
+                    runCatching {
+                        val f = java.io.File(ctx.cacheDir, "backup").apply { mkdirs() }.resolve("horloge-sauvegarde.json")
+                        f.writeText(vm.exportJsonText())
+                        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("application/json")
+                            .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        ctx.startActivity(android.content.Intent.createChooser(send, "Envoyer la sauvegarde vers…"))
+                    }.onFailure { message = "Partage impossible : ${it.message}" }
+                }) { Text("Envoyer la sauvegarde vers… (OneDrive, e-mail…)") }
                 OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Importer une configuration") }
-                Text("L'export contient alarmes, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
+                Text("« Envoyer vers… » ouvre la liste de partage Android : choisissez OneDrive (ou tout autre service installé). L'export contient alarmes, congés, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
                     style = MaterialTheme.typography.bodySmall)
             }
             Group("Nouveautés et diagnostic") {

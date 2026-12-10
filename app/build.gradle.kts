@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+base { archivesName.set("Horloge") }
+
 android {
     namespace = "fr.reveil.app"
     compileSdk = 35
@@ -27,7 +29,7 @@ android {
         minSdk = 27
         targetSdk = 35
         versionCode = maxOf(10, runNumber + 10)
-        versionName = "1.4.$runNumber"
+        versionName = "1.5.$runNumber"
     }
 
     buildTypes {

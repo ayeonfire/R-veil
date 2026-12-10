@@ -21,6 +21,9 @@ object AlarmScheduler {
     const val ACTION_BACKUP_FIRE = "fr.reveil.app.BACKUP_FIRE"
     const val ACTION_TIMER = "fr.reveil.app.TIMER"
     const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
+    const val ACTION_SW_SIGNAL = "fr.reveil.app.SW_SIGNAL"
+    const val SW_RING_ID = -900
+    private const val SW_CODE = 6_000_000
     /** Les sonneries de minuteur utilisent l'identifiant -1000 - id du minuteur. */
     const val TIMER_RING_BASE = -1000
     private const val BACKUP_OFFSET = 3_000_000
@@ -131,6 +134,7 @@ object AlarmScheduler {
                 ?.let { setClock(ctx, at, it) }
         }
         rescheduleTimers(ctx, data, nowMs)
+        rescheduleStopwatch(ctx, data, nowMs)
         runCatching { BedtimeScheduler.schedule(ctx, data, now) }
         scheduleRefresh(ctx, data, now)
         NextAlarmDisplay.refresh(ctx, data)
@@ -143,6 +147,21 @@ object AlarmScheduler {
             val at = maxOf(t.endsAt, nowMs + 3_000)
             generic(ctx, ACTION_TIMER, code, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_ID, t.id) }?.let { setClock(ctx, at, it) }
         }
+    }
+
+    /** Signal sonore du chronomètre (une fois à une durée donnée, ou répété), tant qu'il tourne. */
+    private fun rescheduleStopwatch(ctx: Context, data: AppData, nowMs: Long) {
+        val s = data.settings
+        val sw = data.stopwatch
+        if (sw.startedAt <= 0 || s.swSignalSeconds <= 0) { cancelGeneric(ctx, ACTION_SW_SIGNAL, SW_CODE); return }
+        val elapsed = sw.accumMs + (nowMs - sw.startedAt)
+        val step = s.swSignalSeconds * 1000L
+        val nextElapsed = when {
+            s.swSignalRepeat -> (elapsed / step + 1) * step
+            elapsed < step -> step
+            else -> { cancelGeneric(ctx, ACTION_SW_SIGNAL, SW_CODE); return }
+        }
+        generic(ctx, ACTION_SW_SIGNAL, SW_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setBackup(ctx, nowMs + (nextElapsed - elapsed), it) }
     }
 
     /** Fait apparaître la notification « prochain réveil » exactement 24 h avant l'alarme. */
