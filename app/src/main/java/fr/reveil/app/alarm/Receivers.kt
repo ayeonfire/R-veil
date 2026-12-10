@@ -15,18 +15,28 @@ import java.time.ZoneId
 
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        val store = context.reveil.store
+        if (intent.action == AlarmScheduler.ACTION_REFRESH) { NextAlarmDisplay.refresh(context); return }
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, Int.MIN_VALUE)
         if (id == Int.MIN_VALUE) return
-        val store = context.reveil.store
         when (intent.action) {
-            AlarmScheduler.ACTION_FIRE -> {
+            AlarmScheduler.ACTION_TIMER -> {
+                val t = store.data.value.timers.firstOrNull { it.id == id }
+                AlarmService.start(context, AlarmScheduler.timerRingId(id), 0)
+                store.update { d -> d.copy(timers = d.timers.map { if (it.id == id) it.copy(running = false, endsAt = 0, pausedMs = 0) else it }) }
+                EventLog.add(context, "Minuteur terminé : ${t?.label?.ifBlank { null } ?: "minuteur $id"}")
+            }
+            AlarmScheduler.ACTION_FIRE, AlarmScheduler.ACTION_BACKUP_FIRE -> {
                 val occurrence = intent.getLongExtra(AlarmScheduler.EXTRA_OCCURRENCE, System.currentTimeMillis())
+                val backup = intent.action == AlarmScheduler.ACTION_BACKUP_FIRE
+                // Le déclencheur de secours ne fait rien si l'alarme principale a déjà sonné.
+                if (backup && (store.data.value.lastFired[id] ?: 0L) >= occurrence) return
                 // Dernière vérification de l'agenda (congé ajouté tardivement). En cas de doute : on sonne.
                 val skip = id != AlarmScheduler.TEST_ID && skippedByCalendar(context, id, occurrence)
                 if (!skip) AlarmService.start(context, id, snoozeCount = 0)
-                val name = if (id == AlarmScheduler.TEST_ID) "Test" else store.data.value.alarms.firstOrNull { it.id == id }?.label?.ifBlank { null } ?: "Alarme $id"
-                EventLog.add(context, if (skip) "Ignorée (agenda) : $name" else "Sonnerie : $name")
                 if (id == AlarmScheduler.TEST_ID) return
+                val name = store.data.value.alarms.firstOrNull { it.id == id }?.label?.ifBlank { null } ?: "Alarme $id"
+                EventLog.add(context, if (skip) "Ignorée (agenda) : $name" else (if (backup) "Sonnerie (déclencheur de secours) : $name" else "Sonnerie : $name"))
                 store.update { d ->
                     d.copy(
                         lastFired = d.lastFired + (id to occurrence),

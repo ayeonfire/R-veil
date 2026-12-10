@@ -105,3 +105,38 @@ class OnceDateTest {
         assertEquals(java.time.LocalDate.of(2026, 12, 10), fr.reveil.app.domain.OnceDate.next(12 * 60 + 20, dt(12, 20)))
     }
 }
+
+class EveryOtherWeekAndMarksTest {
+    private val zone = java.time.ZoneId.of("Europe/Paris")
+    private fun at(y: Int, m: Int, d: Int, h: Int, min: Int) = java.time.ZonedDateTime.of(y, m, d, h, min, 0, 0, zone)
+    private fun next(a: Alarm, from: java.time.ZonedDateTime, d: AppData = AppData(alarms = listOf(a))) =
+        fr.reveil.app.domain.NextOccurrence.nextForAlarm(a, d, from)
+
+    @Test fun every_other_week_is_continuous_across_53_week_year() {
+        val a = Alarm(1, weekDays = setOf(1), minuteOfDay = 390, everyOtherWeek = true, weekRefDate = "2026-12-14")
+        assertEquals(at(2026, 12, 28, 6, 30), next(a, at(2026, 12, 14, 7, 0)))
+        assertEquals(at(2027, 1, 11, 6, 30), next(a, at(2026, 12, 28, 7, 0))) // 4 janvier 2027 saute, 11 janvier sonne
+    }
+
+    @Test fun every_other_week_backwards_reference() {
+        val a = Alarm(1, weekDays = setOf(1), minuteOfDay = 390, everyOtherWeek = true, weekRefDate = "2026-12-21")
+        assertEquals(at(2026, 12, 21, 6, 30), next(a, at(2026, 12, 8, 12, 0))) // 14 décembre saute
+    }
+
+    @Test fun marked_leave_days_skip_and_forced_days_ring() {
+        val a = Alarm(1, weekDays = (1..7).toSet(), minuteOfDay = 390)
+        val leave = AppData(alarms = listOf(a), marks = listOf(DayMark("2026-12-09", ExceptionKind.SKIP), DayMark("2026-12-10", ExceptionKind.SKIP)))
+        assertEquals(at(2026, 12, 11, 6, 30), next(a, at(2026, 12, 8, 7, 0), leave))
+        val sat = Alarm(2, weekDays = setOf(1), minuteOfDay = 390)
+        val forced = AppData(alarms = listOf(sat), marks = listOf(DayMark("2026-12-12", ExceptionKind.FORCE)))
+        assertEquals(at(2026, 12, 12, 6, 30), next(sat, at(2026, 12, 8, 7, 0), forced))
+    }
+
+    @Test fun skip_once_exception_only_hits_its_alarm() {
+        val a = Alarm(1, weekDays = (1..7).toSet(), minuteOfDay = 390)
+        val b = a.copy(id = 2)
+        val d = AppData(alarms = listOf(a, b), exceptions = listOf(CalendarException(1, "Sautée une fois", "2026-12-09", "2026-12-09", ExceptionKind.SKIP, alarmId = 1)))
+        assertEquals(10, next(a, at(2026, 12, 8, 7, 0), d)!!.dayOfMonth)
+        assertEquals(9, next(b, at(2026, 12, 8, 7, 0), d)!!.dayOfMonth)
+    }
+}

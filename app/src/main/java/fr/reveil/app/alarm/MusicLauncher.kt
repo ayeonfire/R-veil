@@ -1,6 +1,12 @@
 package fr.reveil.app.alarm
 
+import android.content.ComponentName
 import android.content.Context
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.os.Handler
+import android.os.Looper
+import androidx.core.app.NotificationManagerCompat
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
@@ -37,13 +43,56 @@ object MusicLauncher {
         return KNOWN.firstOrNull { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
     }
 
+    /** page « playlist?list=ID » -> lien de lecture « watch?list=ID » (la page de playlist seule ne lance pas la lecture). */
+    fun playbackUrl(url: String): String {
+        val uri = Uri.parse(url)
+        val list = uri.getQueryParameter("list")
+        val isMusicPlaylistPage = uri.host?.contains("music.youtube.com") == true && uri.path?.startsWith("/playlist") == true
+        return if (list != null && isMusicPlaylistPage) "https://music.youtube.com/watch?list=$list" else url
+    }
+
+    fun listenerEnabled(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+
+    private fun session(ctx: Context): MediaController? = runCatching {
+        val pkg = pickPackage(ctx)
+        val msm = ctx.getSystemService(MediaSessionManager::class.java)
+        msm.getActiveSessions(ComponentName(ctx, MediaAccessService::class.java)).firstOrNull { pkg == null || it.packageName == pkg }
+    }.getOrNull()
+
+    /** Lecture : session média de l'application musicale si l'accès est accordé, sinon touche média globale. */
+    fun requestPlay(ctx: Context) {
+        val s = session(ctx)
+        if (s != null) runCatching { s.transportControls.play() } else mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PLAY)
+    }
+
+    fun requestPause(ctx: Context) {
+        val s = session(ctx)
+        if (s != null) runCatching { s.transportControls.pause() } else mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE)
+    }
+
+    /** Test complet : ouvre le lien, tente Lecture, puis vérifie si de la musique joue. */
+    fun testSequence(ctx: Context, url: String, report: (String) -> Unit) {
+        report(launchReport(ctx, url).second)
+        val h = Handler(Looper.getMainLooper())
+        h.postDelayed({ requestPlay(ctx) }, 6_000)
+        h.postDelayed({
+            val playing = ctx.getSystemService(AudioManager::class.java).isMusicActive
+            report(
+                if (playing) "Lecture détectée : le lancement fonctionne."
+                else "Aucune lecture détectée après 11 s." +
+                    if (!listenerEnabled(ctx)) " Activez « Accès aux notifications » dans les Paramètres du réveil." else " Le lien ou l'application ne démarre pas la lecture seule.",
+            )
+        }, 11_000)
+    }
+
     /** Retourne (succès, explication lisible). */
-    fun launchReport(ctx: Context, url: String): Pair<Boolean, String> {
+    fun launchReport(ctx: Context, rawUrl: String): Pair<Boolean, String> {
+        val url = if (ctx.reveil.store.data.value.settings.musicConvertLink) playbackUrl(rawUrl) else rawUrl
         val base = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pkg = pickPackage(ctx)
         if (pkg != null) {
             val r = runCatching { ctx.startActivity(Intent(base).setPackage(pkg)) }
-            if (r.isSuccess) return true to "Lien ouvert dans $pkg."
+            if (r.isSuccess) return true to "Lien ouvert dans $pkg ($url)."
             val why = r.exceptionOrNull()?.javaClass?.simpleName ?: "erreur"
             val open = ctx.packageManager.getLaunchIntentForPackage(pkg)
             if (open != null && runCatching { ctx.startActivity(open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) {

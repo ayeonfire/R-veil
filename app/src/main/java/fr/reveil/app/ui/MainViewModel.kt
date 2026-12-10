@@ -7,6 +7,7 @@ import fr.reveil.app.ReveilApp
 import fr.reveil.app.alarm.AlarmScheduler
 import fr.reveil.app.alarm.AlarmService
 import fr.reveil.app.data.AudioFiles
+import fr.reveil.app.data.AutoBackup
 import fr.reveil.app.data.CalendarSync
 import fr.reveil.app.data.ConfigCodec
 import fr.reveil.app.domain.NextOccurrence
@@ -15,6 +16,11 @@ import fr.reveil.app.domain.resolved
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.AppSettings
+import fr.reveil.app.model.DayMark
+import fr.reveil.app.model.ExceptionKind
+import fr.reveil.app.model.Stopwatch
+import fr.reveil.app.model.TimerItem
+import java.time.ZonedDateTime
 import fr.reveil.app.model.CalendarException
 import fr.reveil.app.model.ScheduleMode
 import kotlinx.coroutines.flow.StateFlow
@@ -27,8 +33,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx get() = getApplication<Application>()
 
     private fun commit(t: (AppData) -> AppData) {
-        store.update(t)
+        store.update { d ->
+            val today = LocalDate.now().toString()
+            t(d).let { n -> n.copy(exceptions = n.exceptions.filterNot { it.label == SKIP_ONCE_LABEL && it.end < today }) }
+        }
         AlarmScheduler.rescheduleAll(ctx)
+        AutoBackup.request(ctx)
     }
 
     fun newAlarm(): Alarm = Alarm(id = (data.value.alarms.maxOfOrNull { it.id } ?: 0) + 1)
@@ -43,10 +53,102 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Crée la copie et retourne son identifiant. */
     fun duplicate(a: Alarm): Int {
-        val copy = a.copy(id = newAlarm().id, label = (a.label.ifBlank { "Alarme" } + " (copie)").take(40), enabled = true)
+        val newId = newAlarm().id
+        val copy = a.copy(id = newId, label = (a.label.ifBlank { "Alarme" } + " (copie)").take(40), enabled = true)
+        // La copie reprend TOUT : réglages, fichier audio, et exceptions propres à l'alarme d'origine.
+        val now = System.currentTimeMillis()
+        val dupEx = data.value.exceptions.filter { it.alarmId == a.id && it.label != SKIP_ONCE_LABEL }
+            .mapIndexed { i, e -> e.copy(id = now + i, alarmId = newId) }
+        if (dupEx.isNotEmpty()) commit { d -> d.copy(exceptions = d.exceptions + dupEx) }
         save(copy)
-        return copy.id
+        return newId
     }
+
+    /** Ne pas sonner uniquement à la prochaine occurrence ; l'alarme reste active ensuite. */
+    fun skipNext(id: Int) {
+        val d0 = data.value
+        val a = d0.alarms.firstOrNull { it.id == id } ?: return
+        val day = NextOccurrence.nextForAlarm(a, d0, ZonedDateTime.now())?.toLocalDate()?.toString() ?: return
+        commit { d -> d.copy(exceptions = d.exceptions + CalendarException(System.currentTimeMillis(), SKIP_ONCE_LABEL, day, day, ExceptionKind.SKIP, id)) }
+    }
+
+    // ----- Jours marqués dans le calendrier (congés / jours forcés), au jour le jour -----
+    fun setMarks(dates: Collection<LocalDate>, kind: ExceptionKind, add: Boolean, reschedule: Boolean = true) {
+        val ds = dates.map { it.toString() }.toSet()
+        store.update { d ->
+            val kept = d.marks.filterNot { it.date in ds && (add || it.kind == kind) }
+            d.copy(marks = if (add) (kept + ds.map { DayMark(it, kind) }).sortedBy { it.date } else kept)
+        }
+        if (reschedule) marksChanged()
+    }
+
+    fun marksChanged() {
+        AlarmScheduler.rescheduleAll(ctx)
+        AutoBackup.request(ctx)
+    }
+
+    fun clearMarks(kind: ExceptionKind) {
+        store.update { d -> d.copy(marks = d.marks.filterNot { it.kind == kind }) }
+        marksChanged()
+    }
+
+    // ----- Minuteurs -----
+    private fun updateTimers(t: (TimerItem) -> TimerItem, id: Int) {
+        store.update { d -> d.copy(timers = d.timers.map { if (it.id == id) t(it) else it }) }
+        AlarmScheduler.rescheduleAll(ctx)
+    }
+
+    fun timerAdd(ms: Long, label: String, start: Boolean) {
+        val id = (data.value.timers.maxOfOrNull { it.id } ?: 0) + 1
+        store.update { d -> d.copy(timers = d.timers + TimerItem(id, label.trim().take(40), ms)) }
+        if (start) timerStart(id) else AlarmScheduler.rescheduleAll(ctx)
+    }
+
+    fun timerStart(id: Int) {
+        val now = System.currentTimeMillis()
+        updateTimers({ t ->
+            if (t.running) t else t.copy(running = true, endsAt = now + (if (t.pausedMs > 0) t.pausedMs else t.durationMs), pausedMs = 0)
+        }, id)
+    }
+
+    fun timerPause(id: Int) {
+        val now = System.currentTimeMillis()
+        updateTimers({ t -> if (!t.running) t else t.copy(running = false, pausedMs = maxOf(1, t.endsAt - now), endsAt = 0) }, id)
+    }
+
+    fun timerReset(id: Int) = updateTimers({ it.copy(running = false, endsAt = 0, pausedMs = 0) }, id)
+
+    fun timerAddMinute(id: Int) = updateTimers({ t ->
+        when {
+            t.running -> t.copy(endsAt = t.endsAt + 60_000, durationMs = t.durationMs + 60_000)
+            t.pausedMs > 0 -> t.copy(pausedMs = t.pausedMs + 60_000, durationMs = t.durationMs + 60_000)
+            else -> t.copy(durationMs = t.durationMs + 60_000)
+        }
+    }, id)
+
+    fun timerDelete(id: Int) {
+        store.update { d -> d.copy(timers = d.timers.filterNot { it.id == id }) }
+        AlarmScheduler.rescheduleAll(ctx)
+    }
+
+    // ----- Chronomètre (basé sur l'heure réelle : continue de tourner application fermée) -----
+    fun swToggle() {
+        val now = System.currentTimeMillis()
+        store.update { d ->
+            val s = d.stopwatch
+            d.copy(stopwatch = if (s.startedAt > 0) s.copy(accumMs = s.accumMs + (now - s.startedAt), startedAt = 0) else s.copy(startedAt = now))
+        }
+    }
+
+    fun swLap() {
+        val now = System.currentTimeMillis()
+        store.update { d ->
+            val s = d.stopwatch
+            if (s.startedAt <= 0) d else d.copy(stopwatch = s.copy(laps = s.laps + (s.accumMs + now - s.startedAt)))
+        }
+    }
+
+    fun swReset() { store.update { d -> d.copy(stopwatch = Stopwatch()) } }
 
     /** Relit l'agenda en arrière-plan puis reprogramme. */
     fun refreshCalendar() {
@@ -103,6 +205,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val input = ctx.contentResolver.openInputStream(uri) ?: error("Fichier inaccessible")
             input.use { it.readBytes().toString(Charsets.UTF_8) }
         }.getOrElse { return "Lecture impossible : ${it.message}" }
+        return importText(text)
+    }
+
+    fun restoreFromBackupFolder(): String {
+        val text = AutoBackup.read(ctx) ?: return "Aucune sauvegarde trouvée dans le dossier choisi."
+        return importText(text)
+    }
+
+    private fun importText(text: String): String {
         return ConfigCodec.decodeForImport(text).fold(
             onSuccess = { d ->
                 data.value.alarms.forEach { AlarmScheduler.cancelAlarm(ctx, it.id) }
@@ -116,3 +227,5 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 fun nextDateFor(minuteOfDay: Int): LocalDate = OnceDate.next(minuteOfDay)
+
+const val SKIP_ONCE_LABEL = "Sautée une fois"

@@ -12,6 +12,9 @@ object Notifications {
     const val CH_NEXT = "next"
     const val ID_RING = 1001
     const val ID_NEXT = 1002
+    const val CH_BEDTIME = "bedtime"
+    const val CH_NEXT2 = "next2"
+    const val ID_BEDTIME = 1003
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -25,7 +28,16 @@ object Notifications {
             description = "Rappel discret de l'heure du prochain réveil"
             setShowBadge(false)
         }
-        nm.createNotificationChannels(listOf(ring, next))
+        val bed = NotificationChannel(CH_BEDTIME, "Rappel du coucher", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Vous prévient quand il est temps de se coucher pour dormir assez"
+        }
+        // Importance normale (donc visible sur l'écran verrouillé) mais sans son ni vibration.
+        val next2 = NotificationChannel(CH_NEXT2, "Prochain réveil (24 h)", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Heure du prochain réveil quand il sonne dans moins de 24 h"
+            setSound(null, null); enableVibration(false); setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        nm.createNotificationChannels(listOf(ring, next, bed, next2))
     }
 
     fun canPost(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled()

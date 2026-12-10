@@ -224,7 +224,22 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
                 }
             }
         }
-        ScheduleMode.WEEKLY -> DaySelector(a.weekDays) { onChange(a.copy(weekDays = it)) }
+        ScheduleMode.WEEKLY -> {
+            DaySelector(a.weekDays) { onChange(a.copy(weekDays = it)) }
+            val thisMonday = LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+            ToggleRow(
+                "Une semaine sur deux", a.everyOtherWeek,
+                subtitle = "Alternance continue, sans cassure en fin d'année",
+            ) { on ->
+                onChange(if (on) a.copy(everyOtherWeek = true, weekRefDate = a.weekRefDate ?: thisMonday.toString()) else a.copy(everyOtherWeek = false))
+            }
+            if (a.everyOtherWeek) {
+                val thisOn = NextOccurrence.weekIsOn(a, LocalDate.now())
+                ChipRow(listOf(true, false), thisOn, { if (it) "Cette semaine sonne" else "Cette semaine ne sonne pas" }) { on ->
+                    onChange(a.copy(weekRefDate = (if (on) thisMonday else thisMonday.plusWeeks(1)).toString()))
+                }
+            }
+        }
         ScheduleMode.EVEN_ODD -> {
             val today = LocalDate.now()
             Text(
@@ -346,9 +361,8 @@ private fun SoundEditor(a: Alarm, onChange: (Alarm) -> Unit) {
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
     if (!a.musicAppUrl.isNullOrBlank()) OutlinedButton(onClick = {
-        val (_, msg) = MusicLauncher.launchReport(ctx, a.musicAppUrl.trim())
-        Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
-    }) { Text("Tester le lien maintenant") }
+        MusicLauncher.testSequence(ctx, a.musicAppUrl.trim()) { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
+    }) { Text("Tester le lancement complet (11 s)") }
     if (!a.musicAppUrl.isNullOrBlank()) ToggleRow(
         "Lancer la playlist dès la sonnerie", a.musicAtRing,
         subtitle = if (a.musicAtRing) "La sonnerie ci-dessus reste le secours : elle se coupe seule dès que la musique joue."
@@ -470,6 +484,10 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, onChange: (Alarm) -> Unit)
         "Suivre l'agenda (congés, absences)", a.followCalendar,
         subtitle = "${data.calendarSkips.size} jour(s) sans réveil détecté(s) dans l'agenda",
     ) { onChange(a.copy(followCalendar = it)) }
+    if (data.settings.bedtimeEnabled) ToggleRow(
+        "Compter pour le rappel du coucher", a.bedtimeReminder,
+        subtitle = "Désactivez pour une sieste ou une alarme secondaire",
+    ) { onChange(a.copy(bedtimeReminder = it)) }
     val mine = data.exceptions.filter { it.alarmId == null || it.alarmId == a.id }
     if (mine.isEmpty()) {
         Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis l'écran Calendrier.", style = MaterialTheme.typography.bodySmall)

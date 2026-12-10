@@ -3,8 +3,11 @@
 package fr.reveil.app.ui
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
@@ -24,8 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -49,13 +55,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import fr.reveil.app.alarm.NextAlarmDisplay
+import fr.reveil.app.domain.BedtimePlanner
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.model.Alarm
@@ -63,9 +69,6 @@ import fr.reveil.app.model.AppData
 import fr.reveil.app.model.ScheduleMode
 import fr.reveil.app.model.SoundSource
 import fr.reveil.app.ui.theme.LocalReduceMotion
-import fr.reveil.app.ui.theme.Navy
-import fr.reveil.app.ui.theme.Pink
-import fr.reveil.app.ui.theme.SoftGreen
 import kotlinx.coroutines.delay
 import java.time.ZonedDateTime
 
@@ -77,6 +80,8 @@ fun AlarmListScreen(
     onCalendar: () -> Unit,
     onSettings: () -> Unit,
     onToggle: (Int, Boolean) -> Unit,
+    onSkipNext: (Int) -> Unit,
+    bottomBar: @Composable () -> Unit,
 ) {
     NotificationPermissionRequest()
     val ctx = LocalContext.current
@@ -85,6 +90,9 @@ fun AlarmListScreen(
     LaunchedEffect(resume) { while (true) { now = ZonedDateTime.now(); delay(20_000) } }
     val perms = remember(resume) { ctx.permissionState() }
     val next = remember(data, now) { NextOccurrence.nextOverall(data, now) }
+    val bed = remember(data, now) { BedtimePlanner.next(data, now) }
+    val warnings = remember(resume, next) { ctx.batteryWarnings(next, now) }
+    var askOff by remember { mutableStateOf<Alarm?>(null) }
 
     Scaffold(
         topBar = {
@@ -96,6 +104,7 @@ fun AlarmListScreen(
                 },
             )
         },
+        bottomBar = bottomBar,
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 text = { Text("Ajouter") },
@@ -110,12 +119,13 @@ fun AlarmListScreen(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
-                top = pad.calculateTopPadding() + 8.dp, bottom = pad.calculateBottomPadding() + 96.dp,
+                top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 96.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "next") { NextAlarmCard(next, now) }
-            if (!perms.allGood) item(key = "warn") { WarningCard(onSettings) }
+            item(key = "next") { NextAlarmBanner(next, now, bed) }
+            if (!perms.allGood) item(key = "warn") { WarningCard("Des autorisations manquent : le réveil pourrait ne pas s'afficher ou être retardé.", "Corriger", onSettings) }
+            warnings.forEachIndexed { i, w -> item(key = "bw$i") { WarningCard(w, null, {}) } }
             if (data.alarms.isEmpty()) item(key = "empty") {
                 Text(
                     "Aucune alarme pour l'instant.\nTouchez « Ajouter » pour créer votre premier réveil.",
@@ -124,10 +134,52 @@ fun AlarmListScreen(
                 )
             }
             items(data.alarms.sortedWith(compareBy({ !it.enabled }, { it.minuteOfDay })), key = { it.id }) { a ->
-                AlarmCard(a, data, now, onClick = { onOpen(a.id) }, onToggle = { onToggle(a.id, it) }, modifier = Modifier.animateItem())
+                AlarmCard(
+                    a, data, now, onClick = { onOpen(a.id) },
+                    onToggle = { on -> if (!on && a.mode != ScheduleMode.ONCE) askOff = a else onToggle(a.id, on) },
+                    modifier = Modifier.animateItem(),
+                )
             }
         }
     }
+
+    askOff?.let { a ->
+        val n = NextOccurrence.nextForAlarm(a, data, now)
+        AlertDialog(
+            onDismissRequest = { askOff = null },
+            title = { Text("Désactiver « ${a.label.ifBlank { Format.minutes(a.minuteOfDay) }} » ?") },
+            text = {
+                Text(
+                    (n?.let { "Prochaine sonnerie : ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}.\n\n" } ?: "") +
+                        "Voulez-vous la sauter une seule fois, ou la désactiver complètement ?",
+                )
+            },
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { onSkipNext(a.id); askOff = null }) { Text("Seulement la prochaine fois") }
+                    TextButton(onClick = { onToggle(a.id, false); askOff = null }) { Text("Désactiver complètement") }
+                }
+            },
+            dismissButton = { TextButton(onClick = { askOff = null }) { Text("Annuler") } },
+        )
+    }
+}
+
+/** Avertissements liés à la batterie : le réveil doit pouvoir sonner même téléphone presque vide. */
+private fun Context.batteryWarnings(next: NextOccurrence.Upcoming?, now: ZonedDateTime): List<String> {
+    val out = mutableListOf<String>()
+    runCatching {
+        val bm = getSystemService(BatteryManager::class.java)
+        val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val hoursLeft = next?.let { java.time.Duration.between(now, it.at).toHours() } ?: 99
+        if (level in 1..20 && !bm.isCharging && hoursLeft <= 14) {
+            out += "Batterie à $level % : branchez le téléphone, il pourrait s'éteindre avant le réveil."
+        }
+        if (getSystemService(PowerManager::class.java).isPowerSaveMode && next != null) {
+            out += "Économiseur de batterie actif : les alarmes sonnent quand même, mais vérifiez que l'application reste « sans restriction »."
+        }
+    }
+    return out
 }
 
 @Composable
@@ -144,31 +196,37 @@ private fun NotificationPermissionRequest() {
     }
 }
 
+/** Bandeau compact (volontairement différent d'une carte d'alarme). */
 @Composable
-private fun NextAlarmCard(next: NextOccurrence.Upcoming?, now: ZonedDateTime) {
-    Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = Navy, contentColor = Color.White),
+private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, bed: BedtimePlanner.Bedtime?) {
+    Surface(
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
-        Column(Modifier.padding(24.dp)) {
-            Text("Prochain réveil", style = MaterialTheme.typography.labelLarge, color = SoftGreen)
-            if (next == null) {
-                Text("Aucun réveil programmé", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-            } else {
-                Text(Format.time(next.at), style = MaterialTheme.typography.displayLarge, color = Color.White)
-                val detail = listOf(
-                    Format.dayLabel(next.at.toLocalDate()).replaceFirstChar { it.uppercase() },
-                    next.label, if (next.snoozed) "relance" else "",
-                ).filter { it.isNotBlank() }.joinToString(" · ")
-                Text(detail, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.85f))
-                Text(Format.remaining(now, next.at), style = MaterialTheme.typography.titleMedium, color = Pink, modifier = Modifier.padding(top = 4.dp))
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Notifications, null, Modifier.padding(end = 12.dp))
+            Column(Modifier.weight(1f)) {
+                if (next == null) {
+                    Text("Aucun réveil programmé", style = MaterialTheme.typography.titleSmall)
+                } else {
+                    Text("PROCHAIN RÉVEIL", style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        "${Format.dayLabel(next.at.toLocalDate()).replaceFirstChar { it.uppercase() }} · ${Format.time(next.at)}" +
+                            (if (next.label.isNotBlank()) " · ${next.label}" else ""),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        Format.remaining(now, next.at) + (if (bed != null) "  ·  coucher ${Format.time(bed.bedAt)}" else ""),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun WarningCard(onFix: () -> Unit) {
+private fun WarningCard(text: String, action: String?, onFix: () -> Unit) {
     Card(
         Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
@@ -176,9 +234,8 @@ private fun WarningCard(onFix: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Warning, null)
             Spacer(Modifier.width(12.dp))
-            Text("Des autorisations manquent : le réveil pourrait ne pas s'afficher ou être retardé.",
-                Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onFix) { Text("Corriger") }
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if (action != null) TextButton(onClick = onFix) { Text(action) }
         }
     }
 }
@@ -190,7 +247,6 @@ private fun AlarmCard(
     val next = remember(a, data, now) { NextOccurrence.nextForAlarm(a, data, now) }
     val reduce = LocalReduceMotion.current
     var pulse by remember { mutableStateOf(false) }
-    // « Une pulsation pour confirmer » + « effet élastique »
     val scale by animateFloatAsState(
         if (pulse) 1.03f else 1f, spring(dampingRatio = 0.45f, stiffness = 600f),
         finishedListener = { pulse = false }, label = "pulse",

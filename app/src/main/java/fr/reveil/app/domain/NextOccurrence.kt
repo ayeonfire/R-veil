@@ -33,11 +33,21 @@ object NextOccurrence {
 
     private fun parseDate(s: String?): LocalDate? = s?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
+    private fun mondayOf(d: LocalDate): LocalDate = d.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+
+    /** « Une semaine sur deux » : alternance continue à partir d'une semaine de référence. */
+    fun weekIsOn(a: Alarm, d: LocalDate): Boolean {
+        if (!a.everyOtherWeek) return true
+        val ref = parseDate(a.weekRefDate) ?: return true
+        val weeks = java.time.temporal.ChronoUnit.WEEKS.between(mondayOf(ref), mondayOf(d))
+        return Math.floorMod(weeks, 2L) == 0L
+    }
+
     fun ruleTime(a: Alarm, d: LocalDate): LocalTime? {
         val dow = d.dayOfWeek.value
         return when (a.mode) {
             ScheduleMode.ONCE -> if (parseDate(a.onceDate) == d) timeOf(a.minuteOfDay) else null
-            ScheduleMode.WEEKLY -> if (dow in a.weekDays) timeOf(a.minuteOfDay) else null
+            ScheduleMode.WEEKLY -> if (dow in a.weekDays && weekIsOn(a, d)) timeOf(a.minuteOfDay) else null
             ScheduleMode.EVEN_ODD -> (if (isEvenWeek(d)) a.evenWeek else a.oddWeek)
                 .firstOrNull { it.day == dow }?.let { timeOf(it.minuteOfDay) }
             ScheduleMode.DATES -> if (a.dates.any { parseDate(it) == d }) timeOf(a.minuteOfDay) else null

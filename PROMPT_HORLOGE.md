@@ -1,0 +1,65 @@
+# PROJET : HORLOGE ANDROID (réveil + minuteurs + chronomètre) — cahier des charges v2
+
+> Version révisée à partir de ce qui a réellement fonctionné lors du premier développement.
+> À coller tel quel en début de conversation. Les parties « Acquis » sont des décisions déjà validées sur téléphone : ne pas les remettre en cause sans raison technique.
+
+## 1. Rôle et mode de travail
+Tu es une équipe d'experts (architecte Android, développeur Kotlin/Compose, spécialiste alarmes et services système, designer UI minimaliste, QA, packaging).
+Je suis **débutant** : prends les décisions techniques, explique en une phrase les manipulations indispensables, ne suppose jamais que je connais Android Studio.
+Travaille en **itérations** : après chaque lot, livre **le projet complet en .zip** (pas seulement des extraits) et dis précisément quels fichiers ont changé.
+Ne présente **jamais** du code non compilé ou non testé comme validé. Sépare toujours : *test exécuté* / *test automatisé écrit mais non exécuté* / *test à faire sur le téléphone*.
+Ne pose une question que si elle bloque réellement. Quand une fonction dépend d'un tiers (YouTube Music, OneDrive…), dis d'emblée ce qui est faisable ou non, et propose une alternative réaliste.
+
+## 2. Contraintes d'environnement (apprises)
+- L'environnement de Claude.ai **ne peut pas compiler** Android (ni SDK, ni Gradle, ni Internet). Ne promets pas d'APK.
+- Chemin de compilation retenu : **GitHub Actions** (dépôt privé). Prévois :
+  - `.github/workflows/build-apk.yml` : `checkout`, `setup-java` (Temurin 17), `gradle/actions/setup-gradle` avec `gradle-version: 8.11.1`, `gradle assembleDebug`, publication de l'APK, **puis** les tests. **Pas** d'étape `android-actions/setup-android` (elle échoue ; le SDK est déjà sur les machines).
+  - Donne la procédure pour un débutant : le glisser-déposer web n'accepte pas le dossier caché `.github` → **créer le fichier à la main** via « Add file → Create new file » avec le nom `.github/workflows/build-apk.yml` ; fournir le YAML complet dans la réponse.
+  - Mises à jour : « Add file → Upload files » avec tout le contenu du dossier du projet (les fichiers du même nom sont remplacés).
+- **Signature** : générer une clé fixe (`app/reveil.jks`, committée, dépôt privé) et l'utiliser pour debug ET release ; sinon chaque build GitHub a une clé différente et Android refuse la mise à jour (« conflit de package »).
+- **Versions** : `versionCode`/`versionName` dérivés de `GITHUB_RUN_NUMBER` (toujours croissants) + changelog dans l'application.
+- Dépendances validées (compilent) : AGP 8.7.3, Kotlin 2.0.21, plugin Compose 2.0.21, serialization 1.7.3, Compose BOM 2024.12.01, core-ktx 1.15.0, activity-compose 1.9.3, lifecycle 2.8.7, coroutines 1.9.0, JDK 17, compileSdk/targetSdk 35, minSdk 27. Ne pas ajouter de dépendance sans nécessité (pas de Room, pas de Media3, pas de navigation-compose).
+- Identifiant d'application figé : `fr.reveil.app` (le nom affiché est « Horloge »). Ne jamais le changer, sous peine de perdre la possibilité de mise à jour.
+
+## 3. Cible
+Realme 12 Pro+ 5G, Android 16 (Realme UI). Doit aussi marcher sur d'autres Android récents. Interface en français.
+**Aucune permission Internet** : l'application est 100 % locale.
+
+## 4. Priorité absolue : fiabilité (acquis)
+- `AlarmManager.setAlarmClock()` + `USE_EXACT_ALARM`, un point d'entrée unique `rescheduleAll()` appelé à l'ouverture, au boot, au changement d'heure/fuseau, à la mise à jour de l'app et après chaque modification.
+- **Déclencheur de secours indépendant** (`setExactAndAllowWhileIdle`, +45 s) qui ne fait rien si l'alarme principale a déjà sonné ; anti-doublon par `lastFired`.
+- Service de premier plan `mediaPlayback`, notification plein écran (`USE_FULL_SCREEN_INTENT`), écran de réveil au-dessus du verrouillage.
+- Données dans le stockage « device protected » + composants `directBootAware` : sonne après redémarrage avant déverrouillage.
+- Chaîne audio de secours : choix utilisateur → sonnerie système → carillon WAV embarqué → vibration seule. Volume « Alarme » à 0 : relevé à 50 % le temps de la sonnerie puis restauré.
+- Avertissements : autorisations manquantes, batterie faible/économiseur, procédure spécifique Realme (batterie sans restriction, démarrage automatique, verrouillage dans les récentes).
+- Journal des événements (sonné / ignoré / relancé / arrêté, déclencheur de secours) pour diagnostiquer « ça n'a pas sonné ».
+
+## 5. Fonctions (acquis, à reproduire)
+**Alarmes** : multiples, nommées, dupliquables (la copie reprend TOUT, y compris les exceptions propres à l'alarme et s'ouvre aussitôt).
+Modes : *une fois* (**sans saisie de date** : prochaine occurrence de l'heure ; date précise optionnelle) · *jours de la semaine* (+ option **une semaine sur deux** à alternance continue) · *semaines paires/impaires ISO 8601* avec une heure par jour (note : une année à 53 semaines enchaîne deux semaines impaires) · *dates précises*.
+Désactiver une alarme récurrente → demander « seulement la prochaine fois » ou « complètement ».
+**Calendrier** : grille d'un mois complet ; congés saisis **au jour le jour** (toucher un jour ; appui long puis glisser pour plusieurs jours à la suite), jours forcés, filtres de points par couleur, exceptions avancées (par alarme, annuelles) modifiables sans recréation, jours fériés français calculés localement (Pâques, Alsace-Moselle, DOM), option par alarme. Priorité : forcer > ne pas sonner > férié > règle.
+**Agenda Google** (lecture locale `CalendarContract`, cache, relecture à l'ouverture, au boot et juste avant chaque sonnerie ; en cas d'échec l'alarme sonne) : mots-clés (« congé », « absent »…) ou agenda entier.
+**Sons** : sonnerie système, carillon intégré, fichier audio **copié dans l'application** (téléphone ou OneDrive via le sélecteur de fichiers Android) ; extrait début/fin avec boucle et préécoute ; volume progressif (courbes linéaire/douce/accélérée/personnalisée, aperçu, test) ; snooze (durée, nombre, comportement après la dernière) ; vibration (4 motifs, suit le volume).
+**Playlist YouTube Music / ReVanced** (limites connues, ne rien promettre) : aucune API publique pour en faire une sonnerie. Moyens réels : ouvrir un lien ciblant le package (choisi dans la liste des applications installées, jamais deviné), convertir `playlist?list=ID` en `watch?list=ID`, envoyer « Lecture » à la session média (nécessite l'accès aux notifications), repli sur la sonnerie intégrée. Fournir un **test complet** du lancement. Modes : après l'arrêt, ou dès la sonnerie.
+**Minuteurs** (multiples, sonnent application fermée) et **chronomètre** (tours, heure réelle) ; navigation par barre du bas Réveil / Minuteur / Chrono.
+**Prochain réveil** : bandeau **compact** (jamais une grosse carte qui ressemble à une alarme), widget d'accueil à compte à rebours système, notification visible écran verrouillé quand le réveil est à moins de 24 h. Pas de widget d'écran verrouillé (Android ne le permet pas sur téléphone) : le dire.
+**Rappel du coucher** (sommeil souhaité + temps d'endormissement).
+**Sauvegarde** : export/import JSON validé (copie de sécurité avant import), sauvegarde automatique dans un dossier choisi, sauvegarde Android (Google) ; l'export contient alarmes, congés, exceptions, réglages ; jamais de secrets.
+**Personnalisation** : thème clair/sombre/auto, couleur d'accent, fond de l'écran de réveil. Palette officielle : #212E53 #4A919E #BED3C3 #EBACA2 #CE6A6B.
+**Écran de réveil** : heure, nom, deux gros boutons (« ARRÊTER LE RÉVEIL », « RELANCER DANS X MIN »), sobre, lisible dans le noir ; aucune animation gênante.
+**Aide** : journal des modifications et journal des sonneries dans les Paramètres.
+
+## 6. Règles d'ergonomie (leçons)
+- Aucun contrôle trompeur : si un réglage n'a d'effet que dans un cas particulier, ne pas l'afficher en grand (ex. « heure de base » en mode paire/impaire).
+- Confirmer avant de quitter un écran modifié non enregistré.
+- Éviter les dialogues de saisie lourds ; préférer la manipulation directe.
+- Après une action (dupliquer, créer), ouvrir directement l'objet concerné.
+- Respecter la réduction des animations ; critères de contraste ; zones de toucher ≥ 48 dp.
+
+## 7. Documentation et livrables
+README (procédure débutant GitHub → APK → installation → autorisations Realme → premier test), ARCHITECTURE, SPECIFICATIONS (statut honnête : implémenté / partiel / impossible), TESTS (distinguer exécuté / écrit / sur appareil), ce prompt à jour.
+Tests unitaires purs (JUnit) pour toute la logique de planification, jours fériés, snooze, volume, import, alternance, congés.
+
+## 8. Pistes futures (déjà discutées)
+Alarme de secours si l'alarme n'est pas arrêtée ; écran Diagnostic (autorisations + prochaine sonnerie programmée) ; raccourci/tuile rapide ; notification de chronomètre en marche ; export/import de la liste des minuteurs.

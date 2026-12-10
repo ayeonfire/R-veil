@@ -33,6 +33,9 @@ enum class ExceptionKind { SKIP, FORCE }
 enum class CalendarMode { IGNORE, KEYWORDS, ALL }
 
 @Serializable
+enum class RingTheme { NIGHT, DAWN, FOREST, BLACK }
+
+@Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 @Serializable
@@ -61,6 +64,10 @@ data class Alarm(
     /** true = la date est calculée automatiquement : prochaine occurrence de l'heure choisie. */
     val onceAuto: Boolean = true,
     val weekDays: Set<Int> = setOf(1, 2, 3, 4, 5),
+    /** Une semaine sur deux, alternance continue (indépendante de la numérotation ISO). */
+    val everyOtherWeek: Boolean = false,
+    /** Un lundi (ISO yyyy-MM-dd) d'une semaine où l'alarme sonne. */
+    val weekRefDate: String? = null,
     val evenWeek: List<DayTime> = emptyList(),
     val oddWeek: List<DayTime> = emptyList(),
     val dates: List<String> = emptyList(),
@@ -87,6 +94,8 @@ data class Alarm(
     val musicAtRing: Boolean = false,
     /** Respecter les jours sans réveil issus de l'agenda. */
     val followCalendar: Boolean = true,
+    /** Compte pour le rappel du coucher. */
+    val bedtimeReminder: Boolean = true,
 )
 
 @Serializable
@@ -118,7 +127,36 @@ data class AppSettings(
     val calendarKeywords: String = "congé, conge, férié, absent, vacances",
     /** Package de l'application musicale ; vide = détection automatique (ReVanced puis officielle). */
     val musicPackage: String = "",
+    /** Transforme un lien de page de playlist en lien de lecture (watch?list=…). */
+    val musicConvertLink: Boolean = true,
+    val bedtimeEnabled: Boolean = false,
+    val sleepMinutes: Int = 480,
+    val fallAsleepMinutes: Int = 15,
+    /** Couleur d'accent #RRGGBB ; vide = turquoise officiel. */
+    val accentHex: String = "",
+    val ringTheme: RingTheme = RingTheme.NIGHT,
+    /** Notification du prochain réveil, affichée seulement s'il sonne dans moins de 24 h. */
+    val showNextAlarm24h: Boolean = true,
 )
+
+/** Jour marqué à la main dans le calendrier : congé (ne pas sonner) ou jour forcé (sonner quand même). */
+@Serializable
+data class DayMark(val date: String, val kind: ExceptionKind)
+
+@Serializable
+data class TimerItem(
+    val id: Int,
+    val label: String = "",
+    val durationMs: Long,
+    val running: Boolean = false,
+    /** Fin prévue (epoch ms) si le minuteur tourne. */
+    val endsAt: Long = 0,
+    /** Temps restant si le minuteur est en pause (0 = jamais démarré). */
+    val pausedMs: Long = 0,
+)
+
+@Serializable
+data class Stopwatch(val accumMs: Long = 0, val startedAt: Long = 0, val laps: List<Long> = emptyList())
 
 @Serializable
 data class LogEntry(val at: Long, val text: String)
@@ -140,6 +178,9 @@ data class AppData(
     val calendarSyncedAt: Long = 0,
     /** Journal des événements (60 derniers) pour comprendre pourquoi une alarme a sonné ou non. */
     val log: List<LogEntry> = emptyList(),
+    val marks: List<DayMark> = emptyList(),
+    val timers: List<TimerItem> = emptyList(),
+    val stopwatch: Stopwatch = Stopwatch(),
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

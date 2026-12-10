@@ -5,7 +5,11 @@ package fr.reveil.app.ui
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
@@ -32,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import fr.reveil.app.domain.Format
 import androidx.compose.material3.OutlinedTextField
 import fr.reveil.app.data.CalendarSync
 import fr.reveil.app.model.CalendarMode
@@ -85,6 +90,16 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
         ) {
             Group("Apparence") {
                 ChipRow(ThemeMode.entries, s.theme, { it.label() }) { t -> vm.updateSettings { it.copy(theme = t) } }
+                AccentPicker(s.accentHex) { hex -> vm.updateSettings { it.copy(accentHex = hex) } }
+                Text("Fond de l'écran de réveil", style = MaterialTheme.typography.bodyMedium)
+                ChipRow(fr.reveil.app.model.RingTheme.entries, s.ringTheme, {
+                    when (it) {
+                        fr.reveil.app.model.RingTheme.NIGHT -> "Nuit"
+                        fr.reveil.app.model.RingTheme.DAWN -> "Aube"
+                        fr.reveil.app.model.RingTheme.FOREST -> "Forêt"
+                        fr.reveil.app.model.RingTheme.BLACK -> "Noir (OLED)"
+                    }
+                }) { r -> vm.updateSettings { it.copy(ringTheme = r) } }
             }
             Group("Jours fériés") {
                 ChipRow(HolidayRegion.entries, s.region, { it.label }) { r -> vm.updateSettings { it.copy(region = r) } }
@@ -92,9 +107,10 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
             }
             Group("Sonnerie") {
                 LabeledSlider("Arrêt automatique après (0 = jamais)", s.autoStopMinutes, 0..30, " min") { m -> vm.updateSettings { it.copy(autoStopMinutes = m) } }
-                ToggleRow("Notification « prochain réveil »", s.showNextAlarmNotification,
-                    subtitle = "Discrète, avec compte à rebours géré par le système") { v -> vm.updateSettings { it.copy(showNextAlarmNotification = v) } }
+                ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,
+                    subtitle = "Visible aussi écran verrouillé, avec compte à rebours système") { v -> vm.updateSettings { it.copy(showNextAlarm24h = v) } }
             }
+            BedtimeGroup(data, vm)
             CalendarGroup(data, vm)
             MusicGroup(data, vm)
             Group("Autorisations") {
@@ -102,6 +118,10 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 if (Build.VERSION.SDK_INT in 31..32) PermRow("Alarmes exactes", perms.exactAlarms, "Pour sonner à la seconde près.") { SystemScreens.open(ctx, SystemScreens.exactAlarms(ctx)) }
                 if (Build.VERSION.SDK_INT >= 34) PermRow("Affichage plein écran", perms.fullScreen, "Pour afficher le réveil sur l'écran verrouillé.") { SystemScreens.open(ctx, SystemScreens.fullScreen(ctx)) }
                 PermRow("Batterie sans restriction", perms.batteryUnrestricted, "Recommandé, surtout sur Realme.") { SystemScreens.open(ctx, SystemScreens.battery(ctx)) }
+                PermRow("Accès aux notifications (contrôle de YouTube Music)", MusicLauncher.listenerEnabled(ctx),
+                    "Permet d'appuyer sur Lecture dans YouTube Music. Aucune notification n'est lue.") {
+                    SystemScreens.open(ctx, android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                }
                 OutlinedButton(onClick = { SystemScreens.open(ctx, SystemScreens.appDetails(ctx)) }) { Text("Ouvrir les réglages de l'application") }
                 Text(
                     "Realme (Realme UI) : dans les réglages de l'application, ouvrez « Utilisation de la batterie » puis choisissez " +
@@ -118,7 +138,8 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                     message = "Un réveil de test sonnera dans 1 minute. Verrouillez le téléphone et patientez."
                 }) { Text("Faire sonner dans 1 minute") }
             }
-            Group("Sauvegarde") {
+            BackupGroup(vm) { message = it }
+            Group("Sauvegarde manuelle") {
                 OutlinedButton(onClick = { exporter.launch("reveil-config.json") }) { Text("Exporter la configuration") }
                 OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Importer une configuration") }
                 Text("L'export contient alarmes, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
@@ -251,6 +272,10 @@ private fun MusicGroup(data: AppData, vm: MainViewModel) {
             style = MaterialTheme.typography.bodyMedium,
         )
         Button(onClick = { picker = true }) { Text("Choisir dans la liste des applications") }
+        ToggleRow(
+            "Convertir les liens de playlist en liens de lecture", data.settings.musicConvertLink,
+            subtitle = "music.youtube.com/playlist?list=ID devient …/watch?list=ID, qui lance la lecture",
+        ) { v -> vm.updateSettings { it.copy(musicConvertLink = v) } }
         if (data.settings.musicPackage.isNotBlank()) {
             OutlinedButton(onClick = { vm.updateSettings { it.copy(musicPackage = "") } }) { Text("Revenir à la détection automatique") }
         }
@@ -292,5 +317,91 @@ private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+@Composable
+private fun BedtimeGroup(data: AppData, vm: MainViewModel) {
+    val s = data.settings
+    var sleep by remember(s.sleepMinutes) { mutableStateOf(s.sleepMinutes / 30f) }
+    var lead by remember(s.fallAsleepMinutes) { mutableStateOf(s.fallAsleepMinutes.toFloat()) }
+    fun hours(m: Int) = "${m / 60} h" + if (m % 60 > 0) " 30" else ""
+    Group("Rappel du coucher") {
+        ToggleRow(
+            "Me prévenir de l'heure du coucher", s.bedtimeEnabled,
+            subtitle = "Notification calculée à partir de votre prochain réveil",
+        ) { v -> vm.updateSettings { it.copy(bedtimeEnabled = v) } }
+        if (s.bedtimeEnabled) {
+            Text("Sommeil souhaité : ${hours((sleep.toInt()) * 30)}", style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.Slider(
+                value = sleep, onValueChange = { sleep = it }, valueRange = 8f..20f, steps = 11,
+                onValueChangeFinished = { vm.updateSettings { it.copy(sleepMinutes = sleep.toInt() * 30) } },
+            )
+            Text("Temps pour s'endormir : ${lead.toInt()} min", style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.Slider(
+                value = lead, onValueChange = { lead = it }, valueRange = 0f..60f, steps = 11,
+                onValueChangeFinished = { vm.updateSettings { it.copy(fallAsleepMinutes = (lead.toInt() / 5) * 5) } },
+            )
+            Text(
+                "Exemple : réveil à 06:30 → rappel à " + Format.minutes(((6 * 60 + 30 - s.sleepMinutes - s.fallAsleepMinutes) % 1440 + 1440) % 1440) + ".",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val folder = remember(tick) { fr.reveil.app.data.AutoBackup.folder(ctx) }
+    val status = remember(tick) { fr.reveil.app.data.AutoBackup.status(ctx) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching { fr.reveil.app.data.AutoBackup.setFolder(ctx, uri) }.onFailure { onMessage("Dossier refusé : ${it.message}") }
+            Thread { fr.reveil.app.data.AutoBackup.backupNow(ctx) }.also { it.start(); it.join(4000) }
+            tick++
+        }
+    }
+    Group("Sauvegarde automatique") {
+        Text(status, style = MaterialTheme.typography.bodyMedium)
+        Button(onClick = { picker.launch(null) }) { Text(if (folder == null) "Choisir le dossier de sauvegarde" else "Changer de dossier") }
+        if (folder != null) {
+            OutlinedButton(onClick = {
+                Thread { fr.reveil.app.data.AutoBackup.backupNow(ctx) }.also { it.start(); it.join(4000) }; tick++
+            }) { Text("Sauvegarder maintenant") }
+            OutlinedButton(onClick = { onMessage(vm.restoreFromBackupFolder()) }) { Text("Restaurer depuis ce dossier") }
+            TextButton(onClick = { fr.reveil.app.data.AutoBackup.clear(ctx); tick++ }) { Text("Désactiver") }
+        }
+        Text(
+            "Le fichier est mis à jour 5 secondes après chaque modification, et au moins une fois par jour. " +
+                "Choisissez un dossier synchronisé (Drive, OneDrive…) pour le garder si le téléphone est perdu. " +
+                "En complément, la sauvegarde Android (Google) restaure automatiquement alarmes et réglages après une réinstallation, " +
+                "mais pas les fichiers audio ; ouvrez alors l'application une fois.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+@Composable
+private fun AccentPicker(current: String, onPick: (String) -> Unit) {
+    val presets = listOf("#4A919E", "#5B6CC0", "#BED3C3", "#EBACA2", "#CE6A6B", "#E39B4D", "#8B6FC9")
+    val selected = current.ifBlank { "#4A919E" }
+    var custom by remember(current) { mutableStateOf(if (current.isBlank() || presets.any { it.equals(current, true) }) "" else current) }
+    Text("Couleur d'accent", style = MaterialTheme.typography.bodyMedium)
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        presets.forEach { hex ->
+            val on = hex.equals(selected, true)
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(fr.reveil.app.ui.theme.parseAccent(hex))
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
+                    .clickable { onPick(if (hex == "#4A919E") "" else hex) },
+            )
+        }
+    }
+    OutlinedTextField(
+        custom, { custom = it.take(7); if (Regex("^#[0-9A-Fa-f]{6}$").matches(custom)) onPick(custom) },
+        label = { Text("Couleur personnalisée (#RRGGBB)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
 }

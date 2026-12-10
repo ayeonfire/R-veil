@@ -76,7 +76,7 @@ fun dayName(d: Int): String =
 
 fun scheduleSummary(a: Alarm): String = when (a.mode) {
     ScheduleMode.ONCE -> "Une fois" + (a.onceDate?.let { runCatching { " · " + Format.shortDate(LocalDate.parse(it)) }.getOrDefault("") } ?: "")
-    ScheduleMode.WEEKLY -> Format.days(a.weekDays)
+    ScheduleMode.WEEKLY -> Format.days(a.weekDays) + if (a.everyOtherWeek) " · 1 semaine sur 2" else ""
     ScheduleMode.EVEN_ODD -> "Semaines paires / impaires"
     ScheduleMode.DATES -> "${a.dates.size} date(s) précise(s)"
 }

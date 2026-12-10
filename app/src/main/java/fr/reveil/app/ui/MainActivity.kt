@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         AlarmScheduler.rescheduleAll(this) // auto-réparation à chaque ouverture
         vm.refreshCalendar()
+        if (fr.reveil.app.data.AutoBackup.isStale(this)) fr.reveil.app.data.AutoBackup.request(this)
         setContent {
             val data by vm.data.collectAsStateWithLifecycle()
             val dark = isDark(data.settings.theme)
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             val reduce = remember { reduceMotion() }
-            ReveilTheme(data.settings.theme) {
+            ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex) {
                 CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data) }
             }
         }
@@ -61,6 +62,7 @@ private fun App(vm: MainViewModel, data: AppData) {
     var route by rememberSaveable { mutableStateOf("list") }
     BackHandler(enabled = route != "list") { route = "list" }
     val reduce = LocalReduceMotion.current
+    val bottom: @Composable () -> Unit = { ClockBottomBar(route) { route = it } }
     AnimatedContent(
         targetState = route,
         transitionSpec = {
@@ -86,6 +88,8 @@ private fun App(vm: MainViewModel, data: AppData) {
             }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })
             r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" })
+            r == "timers" -> TimerScreen(data, vm, bottom)
+            r == "stopwatch" -> StopwatchScreen(data, vm, bottom)
             else -> AlarmListScreen(
                 data = data,
                 onOpen = { route = "edit:$it" },
@@ -93,6 +97,8 @@ private fun App(vm: MainViewModel, data: AppData) {
                 onCalendar = { route = "calendar" },
                 onSettings = { route = "settings" },
                 onToggle = vm::setEnabled,
+                onSkipNext = vm::skipNext,
+                bottomBar = bottom,
             )
         }
     }

@@ -22,3 +22,18 @@
 | Écran de réglages, permissions, guide Realme | Implémenté |
 
 Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), APK signé en clé de débogage (usage personnel).
+
+## Ajouts version 1.4 (Horloge)
+| Fonction | Statut |
+|---|---|
+| Minuteurs multiples (setAlarmClock, sonnent application fermée) | Implémenté, à valider sur appareil |
+| Chronomètre avec tours (heure réelle, continue application fermée) | Implémenté. Pas de notification pendant la marche |
+| Désactivation « prochaine occurrence seulement » ou complète | Implémenté |
+| « Une semaine sur deux » à alternance continue | Implémenté |
+| Congés au jour le jour (toucher / appui long + glisser), jours forcés, filtres de points | Implémenté |
+| Duplication complète (réglages + exceptions propres à l'alarme) | Implémenté |
+| Couleur d'accent, 4 fonds d'écran de réveil | Implémenté |
+| Notification prochain réveil ≤ 24 h, visible écran verrouillé | Implémenté (dépend du réglage « écran verrouillé » de Realme UI) |
+| Déclencheur de secours à +45 s, avertissements de batterie faible | Implémenté |
+| Application 100 % locale : aucune permission Internet | Vérifiable dans le manifeste |
+| Widget d'écran verrouillé | Non faisable : non proposé par Android pour les téléphones |

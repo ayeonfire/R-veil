@@ -28,7 +28,8 @@ object NextAlarmDisplay {
 
     private fun updateNotification(ctx: Context, data: AppData, next: NextOccurrence.Upcoming?) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (next == null || !data.settings.showNextAlarmNotification || !Notifications.canPost(ctx)) {
+        val within24h = next != null && next.at.toInstant().toEpochMilli() - System.currentTimeMillis() <= 24 * 3600_000L
+        if (next == null || !within24h || !data.settings.showNextAlarm24h || !Notifications.canPost(ctx)) {
             nm.cancel(Notifications.ID_NEXT); return
         }
         val open = PendingIntent.getActivity(
@@ -38,7 +39,7 @@ object NextAlarmDisplay {
         val detail = listOf(
             Format.dayLabel(next.at.toLocalDate()), next.label, if (next.snoozed) "relance" else "",
         ).filter { it.isNotBlank() }.joinToString(" · ")
-        val n = NotificationCompat.Builder(ctx, Notifications.CH_NEXT)
+        val n = NotificationCompat.Builder(ctx, Notifications.CH_NEXT2)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle("Prochain réveil : ${Format.time(next.at)}")
             .setContentText(detail)
@@ -47,6 +48,8 @@ object NextAlarmDisplay {
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
             .setSilent(true)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)

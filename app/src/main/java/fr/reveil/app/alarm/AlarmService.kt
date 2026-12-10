@@ -52,6 +52,7 @@ class AlarmService : Service() {
         val musicUrl: String?,
         val musicAtRing: Boolean = false,
         val snoozesLeft: Int = 0,
+        val isTimer: Boolean = false,
         val preview: Boolean,
     )
 
@@ -95,7 +96,8 @@ class AlarmService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var restoreAlarmVolume: Int? = null
     private var musicTakeover = false
-    private var musicKeyTried = false
+    private var playTries = 0
+    private var lastPlayTry = 0L
 
     private val alarmAttributes: AudioAttributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ALARM)
@@ -134,7 +136,9 @@ class AlarmService : Service() {
             startForegroundCompat()
             return
         }
-        alarm = stored ?: Alarm(id = id, label = labelOf(null, id))
+        alarm = stored ?: if (AlarmScheduler.isTimerRing(id)) {
+            Alarm(id = id, label = labelOf(null, id), snoozeEnabled = false, volumeStart = 60, rampSeconds = 8, afterLastSnooze = fr.reveil.app.model.AfterLastSnooze.AUTO_STOP)
+        } else Alarm(id = id, label = labelOf(null, id))
         snoozeCount = count
         preview = intent.getBooleanExtra(EXTRA_PREVIEW, false)
         state.value = RingState(
@@ -145,6 +149,7 @@ class AlarmService : Service() {
             musicUrl = alarm.musicAppUrl,
             musicAtRing = alarm.musicAtRing,
             snoozesLeft = (alarm.snoozeMax - count).coerceAtLeast(0),
+            isTimer = AlarmScheduler.isTimerRing(id),
             preview = preview,
         )
         startForegroundCompat()
@@ -163,8 +168,14 @@ class AlarmService : Service() {
         }
     }
 
-    private fun labelOf(a: Alarm?, id: Int): String =
-        a?.label?.takeIf { it.isNotBlank() } ?: if (id == AlarmScheduler.TEST_ID) "Test du réveil" else "Réveil"
+    private fun labelOf(a: Alarm?, id: Int): String {
+        if (AlarmScheduler.isTimerRing(id)) {
+            val tid = AlarmScheduler.TIMER_RING_BASE - id
+            val l = reveil.store.data.value.timers.firstOrNull { it.id == tid }?.label.orEmpty()
+            return if (l.isBlank()) "Minuteur terminé" else "Minuteur : $l"
+        }
+        return a?.label?.takeIf { it.isNotBlank() } ?: if (id == AlarmScheduler.TEST_ID) "Test du réveil" else "Réveil"
+    }
 
     private fun startForegroundCompat() {
         try {
@@ -325,9 +336,10 @@ class AlarmService : Service() {
             runCatching { vibrator?.cancel() }
             return
         }
-        if (elapsed > 9_000 && !musicKeyTried) {
-            musicKeyTried = true
-            MusicLauncher.mediaKey(this, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+        if (elapsed > 5_000 && elapsed - lastPlayTry > 4_000 && playTries < 4) {
+            lastPlayTry = elapsed
+            playTries++
+            MusicLauncher.requestPlay(this)
         }
     }
 
@@ -379,9 +391,10 @@ class AlarmService : Service() {
 
     private fun stopRinging() {
         handler.removeCallbacksAndMessages(null)
-        if (musicTakeover) MusicLauncher.mediaKey(this, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE)
+        if (musicTakeover) MusicLauncher.requestPause(this)
         musicTakeover = false
-        musicKeyTried = false
+        playTries = 0
+        lastPlayTry = 0L
         releasePlayer()
         runCatching { vibrator?.cancel() }
         val am = getSystemService(AudioManager::class.java)

@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Réveil</string>
+    <string name="app_name">Horloge</string>
     <string name="widget_description">Heure et compte à rebours du prochain réveil</string>
 </resources>

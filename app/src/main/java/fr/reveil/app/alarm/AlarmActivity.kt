@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.reveil.app.ui.theme.ReveilTheme
+import fr.reveil.app.reveil
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -87,7 +88,7 @@ class AlarmActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent {
-            ReveilTheme(forceDark = true) {
+            ReveilTheme(forceDark = true, accentHex = reveil.store.data.value.settings.accentHex) {
               CompositionLocalProvider(LocalReduceMotion provides remember { reduceMotion() }) {
                 val st by AlarmService.state.collectAsStateWithLifecycle()
                 val waiting by keepOpen
@@ -104,7 +105,7 @@ class AlarmActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     st?.let { s ->
                         RingScreen(
-                            s,
+                            s, reveil.store.data.value.settings.ringTheme,
                             onStop = { stop(s) },
                             onSnooze = { AlarmService.send(this@AlarmActivity, AlarmService.ACTION_SNOOZE) },
                         )
@@ -143,7 +144,14 @@ class AlarmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RingScreen(state: AlarmService.RingState, onStop: () -> Unit, onSnooze: () -> Unit) {
+private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model.RingTheme, onStop: () -> Unit, onSnooze: () -> Unit) {
+    val accent = MaterialTheme.colorScheme.secondary
+    val bg = when (theme) {
+        fr.reveil.app.model.RingTheme.NIGHT -> listOf(Color(0xFF2B3B6E), Navy, Color(0xFF0B1020))
+        fr.reveil.app.model.RingTheme.DAWN -> listOf(Color(0xFF6B4A7A), Color(0xFF3A2B52), Color(0xFF1A1226))
+        fr.reveil.app.model.RingTheme.FOREST -> listOf(Color(0xFF2A5C52), Color(0xFF173A34), Color(0xFF08181A))
+        fr.reveil.app.model.RingTheme.BLACK -> listOf(Color.Black, Color.Black, Color.Black)
+    }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1000) } }
     val haptic = LocalHapticFeedback.current
@@ -156,12 +164,12 @@ private fun RingScreen(state: AlarmService.RingState, onStop: () -> Unit, onSnoo
     val white = Color.White
 
     Box(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF2B3B6E), Navy, Color(0xFF0B1020)))),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(bg)),
     ) {
         Canvas(Modifier.fillMaxSize()) {
             val c = Offset(size.width / 2f, size.height * 0.30f)
             drawCircle(
-                brush = Brush.radialGradient(listOf(Turquoise.copy(alpha = glow), Color.Transparent), center = c, radius = size.width * 0.95f),
+                brush = Brush.radialGradient(listOf(accent.copy(alpha = glow), Color.Transparent), center = c, radius = size.width * 0.95f),
                 radius = size.width * 0.95f, center = c,
             )
         }
@@ -211,7 +219,7 @@ private fun RingScreen(state: AlarmService.RingState, onStop: () -> Unit, onSnoo
                 modifier = Modifier.fillMaxWidth().height(if (state.canSnooze) 84.dp else 120.dp),
                 shape = RoundedCornerShape(30.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = white),
-            ) { Text("ARRÊTER LE RÉVEIL", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(if (state.isTimer) "ARRÊTER" else "ARRÊTER LE RÉVEIL", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(28.dp))
         }
     }

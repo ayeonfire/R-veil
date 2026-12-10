@@ -30,7 +30,9 @@
 
     <application
         android:name=".ReveilApp"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -61,6 +63,20 @@
             android:name=".alarm.AlarmReceiver"
             android:directBootAware="true"
             android:exported="false" />
+
+        <receiver
+            android:name=".alarm.BedtimeReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".alarm.MediaAccessService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".alarm.SystemEventsReceiver"

@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.model.AppData
 import fr.reveil.app.model.Snooze
 import fr.reveil.app.reveil
 import fr.reveil.app.ui.MainActivity
@@ -17,6 +18,15 @@ object AlarmScheduler {
     private const val TAG = "AlarmScheduler"
     const val ACTION_FIRE = "fr.reveil.app.FIRE"
     const val ACTION_SNOOZE_FIRE = "fr.reveil.app.SNOOZE_FIRE"
+    const val ACTION_BACKUP_FIRE = "fr.reveil.app.BACKUP_FIRE"
+    const val ACTION_TIMER = "fr.reveil.app.TIMER"
+    const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
+    /** Les sonneries de minuteur utilisent l'identifiant -1000 - id du minuteur. */
+    const val TIMER_RING_BASE = -1000
+    private const val BACKUP_OFFSET = 3_000_000
+    private const val TIMER_OFFSET = 5_000_000
+    private const val REFRESH_CODE = 4_000_000
+    private const val BACKUP_DELAY_MS = 45_000L
     const val EXTRA_ID = "id"
     const val EXTRA_OCCURRENCE = "occurrence"
     const val EXTRA_SNOOZE_COUNT = "snoozeCount"
@@ -55,6 +65,29 @@ object AlarmScheduler {
         }
     }
 
+    private fun generic(ctx: Context, action: String, code: Int, flags: Int, extras: Intent.() -> Unit = {}): PendingIntent? =
+        PendingIntent.getBroadcast(
+            ctx, code, Intent(ctx, AlarmReceiver::class.java).setAction(action).apply(extras), flags or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    private fun cancelGeneric(ctx: Context, action: String, code: Int) {
+        generic(ctx, action, code, PendingIntent.FLAG_NO_CREATE)?.let { am(ctx).cancel(it); it.cancel() }
+    }
+
+    /** Mécanisme indépendant (setExactAndAllowWhileIdle) qui sert de secours à setAlarmClock. */
+    private fun setBackup(ctx: Context, at: Long, op: PendingIntent) {
+        val am = am(ctx)
+        try {
+            if (canScheduleExact(ctx)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, op)
+        }
+    }
+
+    fun timerRingId(timerId: Int) = TIMER_RING_BASE - timerId
+    fun isTimerRing(id: Int) = id <= TIMER_RING_BASE
+
     private fun cancel(ctx: Context, id: Int, snooze: Boolean) {
         operation(ctx, id, snooze, PendingIntent.FLAG_NO_CREATE)?.let { am(ctx).cancel(it); it.cancel() }
     }
@@ -84,7 +117,12 @@ object AlarmScheduler {
                 val at = next.toInstant().toEpochMilli()
                 operation(ctx, a.id, false, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_OCCURRENCE, at) }
                     ?.let { setClock(ctx, at, it) }
+                // Secours : si l'alarme principale n'a pas sonné 45 s plus tard, ce second déclencheur prend le relais.
+                generic(ctx, ACTION_BACKUP_FIRE, BACKUP_OFFSET + a.id, PendingIntent.FLAG_UPDATE_CURRENT) {
+                    putExtra(EXTRA_ID, a.id); putExtra(EXTRA_OCCURRENCE, at)
+                }?.let { setBackup(ctx, at + BACKUP_DELAY_MS, it) }
             }
+            if (next == null) cancelGeneric(ctx, ACTION_BACKUP_FIRE, BACKUP_OFFSET + a.id)
             if (data.snoozes.none { it.alarmId == a.id }) cancel(ctx, a.id, true)
         }
         for (s in data.snoozes) {
@@ -92,7 +130,29 @@ object AlarmScheduler {
             operation(ctx, s.alarmId, true, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_SNOOZE_COUNT, s.count) }
                 ?.let { setClock(ctx, at, it) }
         }
+        rescheduleTimers(ctx, data, nowMs)
+        runCatching { BedtimeScheduler.schedule(ctx, data, now) }
+        scheduleRefresh(ctx, data, now)
         NextAlarmDisplay.refresh(ctx, data)
+    }
+
+    private fun rescheduleTimers(ctx: Context, data: AppData, nowMs: Long) {
+        for (t in data.timers) {
+            val code = TIMER_OFFSET + t.id
+            if (!t.running || t.endsAt <= 0L || t.endsAt < nowMs - 10 * 60_000L) { cancelGeneric(ctx, ACTION_TIMER, code); continue }
+            val at = maxOf(t.endsAt, nowMs + 3_000)
+            generic(ctx, ACTION_TIMER, code, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_ID, t.id) }?.let { setClock(ctx, at, it) }
+        }
+    }
+
+    /** Fait apparaître la notification « prochain réveil » exactement 24 h avant l'alarme. */
+    private fun scheduleRefresh(ctx: Context, data: AppData, now: ZonedDateTime) {
+        val next = NextOccurrence.nextOverall(data, now)
+        val at = next?.at?.toInstant()?.toEpochMilli()?.minus(24 * 3600_000L)
+        if (at == null || at <= System.currentTimeMillis()) { cancelGeneric(ctx, ACTION_REFRESH, REFRESH_CODE); return }
+        generic(ctx, ACTION_REFRESH, REFRESH_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let {
+            runCatching { am(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 1_000, it) }
+        }
     }
 
     fun snooze(ctx: Context, alarmId: Int, newCount: Int, minutes: Int) {

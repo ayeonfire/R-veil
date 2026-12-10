@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import android.util.Log
 import fr.reveil.app.model.AppData
+import fr.reveil.app.model.Stopwatch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,7 +30,7 @@ class AlarmStore(context: Context) {
     }
 
     fun exportJson(): String =
-        ConfigCodec.encode(_data.value.copy(snoozes = emptyList(), lastFired = emptyMap(), calendarSkips = emptyList(), calendarSyncedAt = 0, log = emptyList()))
+        ConfigCodec.encode(_data.value.copy(snoozes = emptyList(), lastFired = emptyMap(), calendarSkips = emptyList(), calendarSyncedAt = 0, log = emptyList(), stopwatch = Stopwatch(), timers = _data.value.timers.map { it.copy(running = false, endsAt = 0, pausedMs = 0) }))
 
     @Synchronized
     fun replaceWithImport(imported: AppData) {

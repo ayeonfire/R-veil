@@ -27,7 +27,7 @@ android {
         minSdk = 27
         targetSdk = 35
         versionCode = maxOf(10, runNumber + 10)
-        versionName = "1.2.$runNumber"
+        versionName = "1.4.$runNumber"
     }
 
     buildTypes {

@@ -12,6 +12,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -84,11 +86,24 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
+fun parseAccent(hex: String): Color =
+    runCatching { Color(android.graphics.Color.parseColor(hex.trim())) }.getOrDefault(Turquoise)
+
 @Composable
-fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, content: @Composable () -> Unit) {
+fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, accentHex: String = "", content: @Composable () -> Unit) {
     val dark = forceDark || isDark(mode)
+    val base = if (dark) DarkScheme else LightScheme
+    val scheme = if (accentHex.isBlank()) base else {
+        val accent = parseAccent(accentHex)
+        base.copy(
+            secondary = accent,
+            onSecondary = if (accent.luminance() > 0.45f) Navy else Color.White,
+            secondaryContainer = accent.copy(alpha = if (dark) 0.28f else 0.22f).compositeOver(base.surface),
+            onSecondaryContainer = base.onSurface,
+        )
+    }
     MaterialTheme(
-        colorScheme = if (dark) DarkScheme else LightScheme,
+        colorScheme = scheme,
         typography = ReveilTypography,
         shapes = ReveilShapes,
         content = content,
