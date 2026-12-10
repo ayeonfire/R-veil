@@ -63,3 +63,6 @@ Tests unitaires purs (JUnit) pour toute la logique de planification, jours féri
 
 ## 8. Pistes futures (déjà discutées)
 Alarme de secours si l'alarme n'est pas arrêtée ; écran Diagnostic (autorisations + prochaine sonnerie programmée) ; raccourci/tuile rapide ; notification de chronomètre en marche ; export/import de la liste des minuteurs.
+
+## 9. Google Play Protect (leçon)
+Un APK installé hors Google Play qui demande des accès jugés sensibles déclenche l'avertissement « données sensibles / fraude ». **Ne pas utiliser** : accès aux notifications (NotificationListenerService), accessibilité, SMS. Rester sur des permissions simples. Si l'avertissement apparaît malgré tout : « Plus de détails » → « Installer quand même ».

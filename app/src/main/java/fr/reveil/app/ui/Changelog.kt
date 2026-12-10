@@ -5,6 +5,7 @@ object Changelog {
 
     val entries = listOf(
         Entry("1.4", "10 déc. 2026", listOf(
+            "Suppression de l'accès aux notifications (jugé sensible par Google Play Protect) : le lancement de la musique utilise la touche Lecture standard.",
             "L'application devient « Horloge » : réveil + minuteurs + chronomètre (barre de navigation en bas).",
             "Minuteurs multiples qui sonnent même application fermée (même mécanisme fiable que les alarmes).",
             "Chronomètre avec tours, qui continue de tourner application fermée.",

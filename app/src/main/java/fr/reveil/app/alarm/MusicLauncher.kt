@@ -1,12 +1,8 @@
 package fr.reveil.app.alarm
 
-import android.content.ComponentName
 import android.content.Context
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
 import android.os.Handler
 import android.os.Looper
-import androidx.core.app.NotificationManagerCompat
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
@@ -51,24 +47,10 @@ object MusicLauncher {
         return if (list != null && isMusicPlaylistPage) "https://music.youtube.com/watch?list=$list" else url
     }
 
-    fun listenerEnabled(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    /** Lecture / pause via la touche média standard envoyée à la dernière session média active. */
+    fun requestPlay(ctx: Context) = mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PLAY)
 
-    private fun session(ctx: Context): MediaController? = runCatching {
-        val pkg = pickPackage(ctx)
-        val msm = ctx.getSystemService(MediaSessionManager::class.java)
-        msm.getActiveSessions(ComponentName(ctx, MediaAccessService::class.java)).firstOrNull { pkg == null || it.packageName == pkg }
-    }.getOrNull()
-
-    /** Lecture : session média de l'application musicale si l'accès est accordé, sinon touche média globale. */
-    fun requestPlay(ctx: Context) {
-        val s = session(ctx)
-        if (s != null) runCatching { s.transportControls.play() } else mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PLAY)
-    }
-
-    fun requestPause(ctx: Context) {
-        val s = session(ctx)
-        if (s != null) runCatching { s.transportControls.pause() } else mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE)
-    }
+    fun requestPause(ctx: Context) = mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE)
 
     /** Test complet : ouvre le lien, tente Lecture, puis vérifie si de la musique joue. */
     fun testSequence(ctx: Context, url: String, report: (String) -> Unit) {
@@ -80,7 +62,7 @@ object MusicLauncher {
             report(
                 if (playing) "Lecture détectée : le lancement fonctionne."
                 else "Aucune lecture détectée après 11 s." +
-                    if (!listenerEnabled(ctx)) " Activez « Accès aux notifications » dans les Paramètres du réveil." else " Le lien ou l'application ne démarre pas la lecture seule.",
+                    " Le lien ou l'application ne démarre pas la lecture seule : utilisez un lien de lecture complet (watch?v=…&list=…).",
             )
         }, 11_000)
     }
