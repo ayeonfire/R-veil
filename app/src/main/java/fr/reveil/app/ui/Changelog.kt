@@ -4,6 +4,11 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.7", "10 déc. 2026", listOf(
+            "Couleur du fond de l'application au choix (pastilles, créateur de couleur, couleurs enregistrées) et fond « Perso » pour l'écran de réveil.",
+            "L'APK s'appelle Horloge-<version>-debug.apk (le numéro de version est dans le nom).",
+            "Interface retravaillée : cartes d'alarme avec pastilles de jours et prochain déclenchement, état vide illustré, en-tête de modification de l'alarme, sections avec icônes, minuteurs en anneau.",
+        )),
         Entry("1.6", "10 déc. 2026", listOf(
             "Écran Diagnostic : autorisations, alarmes réellement enregistrées dans le système, cohérence avec la prochaine alarme du téléphone, volume, batterie, derniers événements, tests en un geste (10 s ou 1 min) et reprogrammation.",
             "L'alerte d'autorisations manquantes ouvre directement l'écran système concerné (et propose le Diagnostic).",

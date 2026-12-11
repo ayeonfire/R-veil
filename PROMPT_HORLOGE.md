@@ -85,3 +85,8 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - **Notification du chronomètre** (compteur système, boutons Pause/Tour/Reprendre/Réinitialiser).
 - Règle de mise en page : tout ensemble d'éléments de largeur variable (pastilles, couleurs) utilise `FlowRow`.
 - **Bouton « Ignorer » dans la notification du prochain réveil** : visible quand l'alarme ou la relance est dans moins de X min (15 par défaut, réglable, 0 = jamais). Il saute uniquement cette sonnerie (exception « sautée une fois » ; une alarme « une fois » est désactivée ; une relance est annulée). Pour que le bouton apparaisse à temps, programmer un rafraîchissement exact à T−24 h et à T−X min.
+
+## 12. Ajouts de la version 1.7
+- **Nom de l'APK** : `base { archivesName.set("Horloge-<version>") }` avec `appVersion = "1.x.$GITHUB_RUN_NUMBER"` défini en tête de `app/build.gradle.kts` → `Horloge-1.7.N-debug.apk` (le suffixe `-debug` est ajouté par Android ; ne pas utiliser d'API interne d'AGP pour le retirer, risque d'échec de compilation).
+- **Couleur du fond** de l'application (thème dérivé : surfaces, contrastes, barres système selon la luminance) et fond « Perso » de l'écran de réveil ; un seul sélecteur de couleur réutilisable (pastilles qui passent à la ligne + créateur à 3 curseurs + couleurs enregistrées).
+- **Principes d'interface** : carte d'alarme = heure + nom + pastilles de jours + étiquettes + prochain déclenchement ; états vides illustrés avec action ; en-tête de l'écran d'édition = heure cliquable + résumé « Sonnera … » ; sections repliables avec icône ; minuteurs en anneau de progression ; contours fins (`outlineVariant`) pour définir les cartes sur tout fond.

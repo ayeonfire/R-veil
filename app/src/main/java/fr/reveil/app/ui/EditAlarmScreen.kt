@@ -2,6 +2,13 @@
 
 package fr.reveil.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Info
 import android.app.Activity
 import android.content.Intent
 import android.media.AudioAttributes
@@ -144,41 +151,52 @@ fun EditAlarmScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // 1. Heure et nom
-            if (a.mode == ScheduleMode.EVEN_ODD) {
-                fun times(l: List<DayTime>) = l.map { Format.minutes(it.minuteOfDay) }.distinct().joinToString(" / ").ifEmpty { "—" }
-                Text("Semaines paires : ${times(a.evenWeek)}", style = MaterialTheme.typography.headlineSmall)
-                Text("Semaines impaires : ${times(a.oddWeek)}", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Les heures se règlent jour par jour dans « Planification » ci-dessous.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Text(
-                    Format.minutes(a.minuteOfDay),
-                    style = MaterialTheme.typography.displayLarge.copy(fontSize = 80.sp),
-                    modifier = Modifier.fillMaxWidth().clickable { showTime = true }.padding(vertical = 4.dp),
-                )
+            Surface(
+                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (a.mode == ScheduleMode.EVEN_ODD) {
+                        fun times(l: List<DayTime>) = l.map { Format.minutes(it.minuteOfDay) }.distinct().joinToString(" / ").ifEmpty { "—" }
+                        Text("Semaines paires : ${times(a.evenWeek)}", style = MaterialTheme.typography.headlineSmall)
+                        Text("Semaines impaires : ${times(a.oddWeek)}", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            "Les heures se règlent jour par jour dans « Planification » ci-dessous.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            Format.minutes(a.minuteOfDay),
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp),
+                            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { showTime = true }.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                        Text("Touchez l'heure pour la modifier", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    OutlinedTextField(
+                        value = a.label, onValueChange = { a = a.copy(label = it.take(40)) },
+                        label = { Text("Nom de l'alarme") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(
+                            next?.let { "Sonnera ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
+                                ?: "Aucun déclenchement à venir avec ces réglages",
+                            Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
             }
-            OutlinedTextField(
-                value = a.label, onValueChange = { a = a.copy(label = it.take(40)) },
-                label = { Text("Nom de l'alarme") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                next?.let { "Prochain déclenchement : ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
-                    ?: "Aucun déclenchement à venir avec ces réglages",
-                color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium,
-            )
 
-            Section("Planification", scheduleSummary(a), initiallyOpen = isNew || a.mode == ScheduleMode.EVEN_ODD) { ScheduleEditor(a) { a = it } }
-            Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone") { SoundEditor(a) { a = it } }
-            Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}") {
+            Section("Planification", scheduleSummary(a), initiallyOpen = isNew || a.mode == ScheduleMode.EVEN_ODD, icon = Icons.Default.DateRange) { ScheduleEditor(a) { a = it } }
+            Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone", icon = Icons.Default.Notifications) { SoundEditor(a) { a = it } }
+            Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}", icon = Icons.Default.PlayArrow) {
                 VolumeEditor(a, { a = it }, onTest = { onPreview(eff.copy(enabled = true)) })
             }
-            Section("Relance (snooze)", if (a.snoozeEnabled) "${a.snoozeMinutes} min, ${a.snoozeMax} fois" else "Désactivée") {
+            Section("Relance (snooze)", if (a.snoozeEnabled) "${a.snoozeMinutes} min, ${a.snoozeMax} fois" else "Désactivée", icon = Icons.Default.Refresh) {
                 SnoozeEditor(a) { a = it }
             }
-            Section("Vibration", a.vibration.label()) { VibrationEditor(a) { a = it } }
-            Section("Exceptions", if (a.skipHolidays) "Jours fériés exclus" else "Sonne aussi les jours fériés") {
+            Section("Vibration", a.vibration.label(), icon = Icons.Default.Phone) { VibrationEditor(a) { a = it } }
+            Section("Exceptions", if (a.skipHolidays) "Jours fériés exclus" else "Sonne aussi les jours fériés", icon = Icons.Default.Info) {
                 ExceptionsEditor(a, data) { a = it }
             }
         }

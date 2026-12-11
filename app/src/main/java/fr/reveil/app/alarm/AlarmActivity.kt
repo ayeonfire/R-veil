@@ -106,7 +106,7 @@ class AlarmActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     st?.let { s ->
                         RingScreen(
-                            s, reveil.store.data.value.settings.ringTheme,
+                            s, reveil.store.data.value.settings.ringTheme, reveil.store.data.value.settings.ringColorHex,
                             onStop = { stop(s) },
                             onSnooze = { AlarmService.send(this@AlarmActivity, AlarmService.ACTION_SNOOZE) },
                         )
@@ -145,9 +145,9 @@ class AlarmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model.RingTheme, onStop: () -> Unit, onSnooze: () -> Unit) {
+private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model.RingTheme, customHex: String, onStop: () -> Unit, onSnooze: () -> Unit) {
     val accent = MaterialTheme.colorScheme.secondary
-    val bg = ringGradient(theme)
+    val bg = ringGradient(theme, customHex)
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1000) } }
     val haptic = LocalHapticFeedback.current

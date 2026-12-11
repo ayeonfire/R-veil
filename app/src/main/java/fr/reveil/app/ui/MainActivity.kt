@@ -1,5 +1,6 @@
 package fr.reveil.app.ui
 
+import androidx.compose.ui.graphics.luminance
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -42,7 +43,7 @@ class MainActivity : ComponentActivity() {
         if (fr.reveil.app.data.AutoBackup.isStale(this)) fr.reveil.app.data.AutoBackup.request(this)
         setContent {
             val data by vm.data.collectAsStateWithLifecycle()
-            val dark = isDark(data.settings.theme)
+            val dark = if (data.settings.bgHex.isNotBlank()) fr.reveil.app.ui.theme.parseAccent(data.settings.bgHex).luminance() < 0.5f else isDark(data.settings.theme)
             DisposableEffect(dark) {
                 val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
                 else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { }
             }
             val reduce = remember { reduceMotion() }
-            ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex) {
+            ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex, bgHex = data.settings.bgHex) {
                 CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data) }
             }
         }

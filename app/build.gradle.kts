@@ -5,14 +5,15 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
-base { archivesName.set("Horloge") }
+val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
+val appVersion = "1.7.$runNumber"
+
+// Fichier produit : Horloge-<version>-debug.apk
+base { archivesName.set("Horloge-$appVersion") }
 
 android {
     namespace = "fr.reveil.app"
     compileSdk = 35
-
-    // Numéro de build GitHub : croît à chaque compilation, ce qui garantit des versions toujours croissantes.
-    val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
 
     signingConfigs {
         // Clé FIXE (indispensable pour pouvoir mettre à jour l'appli sans la désinstaller).
@@ -29,7 +30,7 @@ android {
         minSdk = 27
         targetSdk = 35
         versionCode = maxOf(10, runNumber + 10)
-        versionName = "1.6.$runNumber"
+        versionName = appVersion
     }
 
     buildTypes {

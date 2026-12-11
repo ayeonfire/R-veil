@@ -217,30 +217,40 @@ private fun TimerCard(t: TimerItem, now: Long, vm: MainViewModel) {
         t.pausedMs > 0 -> t.pausedMs
         else -> t.durationMs
     }
-    val progress = if (t.durationMs <= 0) 0f else (1f - remaining.toFloat() / t.durationMs).coerceIn(0f, 1f)
+    val fraction = if (t.durationMs <= 0) 0f else (remaining.toFloat() / t.durationMs).coerceIn(0f, 1f)
+    val cs = MaterialTheme.colorScheme
+    val track = cs.surfaceVariant
+    val arc = if (t.running) cs.secondary else cs.outline
     Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(t.label.ifBlank { "Minuteur de ${fmtHms(t.durationMs)}" }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { vm.timerDelete(t.id) }) { Icon(Icons.Default.Delete, "Supprimer le minuteur") }
-            }
-            Text(
-                fmtHms(remaining),
-                style = TextStyle(fontSize = 56.sp, fontWeight = FontWeight.Light, fontFeatureSettings = "tnum"),
-                color = if (t.running) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.secondary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (t.running) {
-                    Button(onClick = { vm.timerPause(t.id) }) { Text("Pause") }
-                    OutlinedButton(onClick = { vm.timerAddMinute(t.id) }) { Text("+1 min") }
-                } else {
-                    Button(onClick = { vm.timerStart(t.id) }) { Text(if (t.pausedMs > 0) "Reprendre" else "Démarrer") }
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            androidx.compose.foundation.layout.Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val sw = 9.dp.toPx()
+                    val sz = Size(size.width - sw, size.height - sw)
+                    val tl = Offset(sw / 2, sw / 2)
+                    drawArc(track, 0f, 360f, false, topLeft = tl, size = sz, style = Stroke(sw, cap = StrokeCap.Round))
+                    drawArc(arc, -90f, 360f * fraction, false, topLeft = tl, size = sz, style = Stroke(sw, cap = StrokeCap.Round))
                 }
-                if (t.running || t.pausedMs > 0) OutlinedButton(onClick = { vm.timerReset(t.id) }) { Text("Réinitialiser") }
+                Text(fmtHms(remaining), style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(t.label.ifBlank { "Minuteur de ${fmtHms(t.durationMs)}" }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    IconButton(onClick = { vm.timerDelete(t.id) }) { Icon(Icons.Default.Delete, "Supprimer le minuteur") }
+                }
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (t.running) {
+                        Button(onClick = { vm.timerPause(t.id) }) { Text("Pause") }
+                        OutlinedButton(onClick = { vm.timerAddMinute(t.id) }) { Text("+1 min") }
+                    } else {
+                        Button(onClick = { vm.timerStart(t.id) }) { Text(if (t.pausedMs > 0) "Reprendre" else "Démarrer") }
+                    }
+                    if (t.running || t.pausedMs > 0) OutlinedButton(onClick = { vm.timerReset(t.id) }) { Text("Réinitialiser") }
+                }
             }
         }
     }

@@ -33,7 +33,7 @@ enum class ExceptionKind { SKIP, FORCE }
 enum class CalendarMode { IGNORE, KEYWORDS, ALL }
 
 @Serializable
-enum class RingTheme { NIGHT, DAWN, FOREST, BLACK }
+enum class RingTheme { NIGHT, DAWN, FOREST, BLACK, CUSTOM }
 
 @Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -152,6 +152,10 @@ data class AppSettings(
     val savedColors: List<String> = emptyList(),
     /** Le bouton « Ignorer » de la notification apparaît si le réveil est dans moins de X min (0 = jamais). */
     val skipWindowMinutes: Int = 15,
+    /** Couleur de fond de l'application (#RRGGBB) ; vide = automatique selon le thème. */
+    val bgHex: String = "",
+    /** Couleur du fond de l'écran de réveil quand le fond « Perso » est choisi. */
+    val ringColorHex: String = "",
 )
 
 /** Jour marqué à la main dans le calendrier : congé (ne pas sonner) ou jour forcé (sonner quand même). */

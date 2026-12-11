@@ -1,5 +1,7 @@
 package fr.reveil.app.ui.theme
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.lerp
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -89,10 +91,30 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
 fun parseAccent(hex: String): Color =
     runCatching { Color(android.graphics.Color.parseColor(hex.trim())) }.getOrDefault(Turquoise)
 
+private fun ColorScheme.withBackground(bg: Color, dark: Boolean): ColorScheme {
+    val on = if (dark) Color(0xFFE8ECF3) else Color(0xFF151B2E)
+    fun toward(c: Color, f: Float) = lerp(bg, c, f)
+    return if (dark) copy(
+        background = bg, onBackground = on, onSurface = on,
+        surface = toward(Color.White, 0.04f), surfaceContainer = toward(Color.White, 0.07f),
+        surfaceContainerHigh = toward(Color.White, 0.11f), surfaceContainerHighest = toward(Color.White, 0.15f),
+        surfaceVariant = toward(Color.White, 0.14f), onSurfaceVariant = Color(0xFFAAB4C8),
+        outline = toward(Color.White, 0.30f), outlineVariant = toward(Color.White, 0.16f),
+    ) else copy(
+        background = bg, onBackground = on, onSurface = on,
+        surface = toward(Color.White, 0.55f), surfaceContainer = toward(Color.White, 0.75f),
+        surfaceContainerHigh = toward(Color.White, 0.55f), surfaceContainerHighest = toward(Color.White, 0.40f),
+        surfaceVariant = toward(Color.Black, 0.08f), onSurfaceVariant = Color(0xFF4F5A70),
+        outline = toward(Color.Black, 0.30f), outlineVariant = toward(Color.Black, 0.12f),
+    )
+}
+
 @Composable
-fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, accentHex: String = "", content: @Composable () -> Unit) {
-    val dark = forceDark || isDark(mode)
-    val base = if (dark) DarkScheme else LightScheme
+fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, accentHex: String = "", bgHex: String = "", content: @Composable () -> Unit) {
+    val bgColor = if (forceDark || bgHex.isBlank()) null else parseAccent(bgHex)
+    val dark = forceDark || (bgColor?.let { it.luminance() < 0.5f } ?: isDark(mode))
+    val base0 = if (dark) DarkScheme else LightScheme
+    val base = if (bgColor == null) base0 else base0.withBackground(bgColor, dark)
     val scheme = if (accentHex.isBlank()) base else {
         val accent = parseAccent(accentHex)
         base.copy(

@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -74,7 +76,11 @@ import kotlin.math.roundToInt
 
 /** Section repliable : « agrandir au lieu de remplacer ». */
 @Composable
-fun Section(title: String, summary: String = "", initiallyOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+fun Section(
+    title: String, summary: String = "", initiallyOpen: Boolean = false,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     var open by rememberSaveable(title) { mutableStateOf(initiallyOpen) }
     val reduce = LocalReduceMotion.current
     val rotation by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
@@ -82,6 +88,7 @@ fun Section(title: String, summary: String = "", initiallyOpen: Boolean = false,
         modifier = Modifier.fillMaxWidth()
             .then(if (reduce) Modifier else Modifier.animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))),
         shape = RoundedCornerShape(24.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
@@ -89,6 +96,13 @@ fun Section(title: String, summary: String = "", initiallyOpen: Boolean = false,
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (icon != null) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                androidx.compose.foundation.layout.Spacer(Modifier.width(14.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 if (summary.isNotEmpty() && !open) {
