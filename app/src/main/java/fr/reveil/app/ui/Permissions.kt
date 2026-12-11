@@ -19,6 +19,22 @@ data class PermissionState(
     val allGood get() = notifications && exactAlarms && fullScreen && batteryUnrestricted
 }
 
+fun PermissionState.missingNames(): List<String> = buildList {
+    if (!notifications) add("notifications")
+    if (!exactAlarms) add("alarmes exactes")
+    if (!fullScreen) add("affichage plein écran")
+    if (!batteryUnrestricted) add("batterie sans restriction")
+}
+
+/** Écran système de la première autorisation manquante. */
+fun PermissionState.fixIntent(ctx: Context): Intent? = when {
+    !notifications -> SystemScreens.notifications(ctx)
+    !exactAlarms -> SystemScreens.exactAlarms(ctx)
+    !fullScreen -> SystemScreens.fullScreen(ctx)
+    !batteryUnrestricted -> SystemScreens.battery(ctx)
+    else -> null
+}
+
 fun Context.permissionState() = PermissionState(
     notifications = Notifications.canPost(this),
     exactAlarms = AlarmScheduler.canScheduleExact(this),

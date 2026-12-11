@@ -148,6 +148,10 @@ data class AppSettings(
     /** Signal sonore du chronomètre : 0 = aucun. */
     val swSignalSeconds: Int = 0,
     val swSignalRepeat: Boolean = false,
+    /** Couleurs d'accent personnalisées enregistrées (#RRGGBB). */
+    val savedColors: List<String> = emptyList(),
+    /** Le bouton « Ignorer » de la notification apparaît si le réveil est dans moins de X min (0 = jamais). */
+    val skipWindowMinutes: Int = 15,
 )
 
 /** Jour marqué à la main dans le calendrier : congé (ne pas sonner) ou jour forcé (sonner quand même). */
@@ -168,6 +172,10 @@ data class TimerItem(
 
 @Serializable
 data class Stopwatch(val accumMs: Long = 0, val startedAt: Long = 0, val laps: List<Long> = emptyList())
+
+/** Groupe d'alarmes : l'appliquer active ces alarmes et désactive les autres. */
+@Serializable
+data class Profile(val id: Int, val name: String, val alarmIds: List<Int> = emptyList())
 
 @Serializable
 data class LogEntry(val at: Long, val text: String)
@@ -192,6 +200,7 @@ data class AppData(
     val marks: List<DayMark> = emptyList(),
     val timers: List<TimerItem> = emptyList(),
     val stopwatch: Stopwatch = Stopwatch(),
+    val profiles: List<Profile> = emptyList(),
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

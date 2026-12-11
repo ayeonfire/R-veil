@@ -17,6 +17,8 @@ import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.AppSettings
 import fr.reveil.app.model.DayMark
+import fr.reveil.app.model.Profile
+import fr.reveil.app.alarm.StopwatchOps
 import fr.reveil.app.model.ExceptionKind
 import fr.reveil.app.model.Stopwatch
 import fr.reveil.app.model.TimerItem
@@ -65,12 +67,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Ne pas sonner uniquement à la prochaine occurrence ; l'alarme reste active ensuite. */
-    fun skipNext(id: Int) {
-        val d0 = data.value
-        val a = d0.alarms.firstOrNull { it.id == id } ?: return
-        val day = NextOccurrence.nextForAlarm(a, d0, ZonedDateTime.now())?.toLocalDate()?.toString() ?: return
-        commit { d -> d.copy(exceptions = d.exceptions + CalendarException(System.currentTimeMillis(), SKIP_ONCE_LABEL, day, day, ExceptionKind.SKIP, id)) }
-    }
+    fun skipNext(id: Int) { if (fr.reveil.app.alarm.AlarmSkip.skipNext(ctx, id)) marksChanged() }
 
     // ----- Jours marqués dans le calendrier (congés / jours forcés), au jour le jour -----
     fun setMarks(dates: Collection<LocalDate>, kind: ExceptionKind, add: Boolean, reschedule: Boolean = true) {
@@ -143,24 +140,33 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun swToggle() {
-        val now = System.currentTimeMillis()
-        store.update { d ->
-            val s = d.stopwatch
-            d.copy(stopwatch = if (s.startedAt > 0) s.copy(accumMs = s.accumMs + (now - s.startedAt), startedAt = 0) else s.copy(startedAt = now))
+    fun swToggle() = StopwatchOps.toggle(ctx)
+    fun swLap() = StopwatchOps.lap(ctx)
+    fun swReset() = StopwatchOps.reset(ctx)
+
+    // ----- Profils : groupes d'alarmes activés d'un coup -----
+    fun newProfileId() = (data.value.profiles.maxOfOrNull { it.id } ?: 0) + 1
+
+    fun applyProfile(id: Int) {
+        val p = data.value.profiles.firstOrNull { it.id == id } ?: return
+        commit { d ->
+            val alarms = d.alarms.map { a ->
+                val on = a.id in p.alarmIds
+                if (on == a.enabled) a else a.copy(enabled = on).let { if (on) it.resolved() else it }
+            }
+            d.copy(alarms = alarms, snoozes = d.snoozes.filter { s -> s.alarmId == AlarmScheduler.TEST_ID || alarms.any { it.id == s.alarmId && it.enabled } })
         }
-        AlarmScheduler.rescheduleAll(ctx)
     }
 
-    fun swLap() {
-        val now = System.currentTimeMillis()
-        store.update { d ->
-            val s = d.stopwatch
-            if (s.startedAt <= 0) d else d.copy(stopwatch = s.copy(laps = s.laps + (s.accumMs + now - s.startedAt)))
-        }
+    fun saveProfile(p: Profile) = commit { d ->
+        d.copy(profiles = if (d.profiles.any { it.id == p.id }) d.profiles.map { if (it.id == p.id) p else it } else d.profiles + p)
     }
 
-    fun swReset() { store.update { d -> d.copy(stopwatch = Stopwatch()) }; AlarmScheduler.rescheduleAll(ctx) }
+    fun deleteProfile(id: Int) = commit { d -> d.copy(profiles = d.profiles.filterNot { it.id == id }) }
+
+    // ----- Diagnostic -----
+    fun scheduleTestIn(seconds: Int) = AlarmScheduler.scheduleTest(ctx, seconds)
+    fun rescheduleNow() = AlarmScheduler.rescheduleAll(ctx)
 
     /** Relit l'agenda en arrière-plan puis reprogramme. */
     fun refreshCalendar() {
@@ -187,6 +193,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 snoozes = d.snoozes.filter { it.alarmId != id },
                 lastFired = d.lastFired - id,
                 exceptions = d.exceptions.filter { it.alarmId != id },
+                profiles = d.profiles.map { it.copy(alarmIds = it.alarmIds - id) },
             )
         }
         AudioFiles.cleanup(ctx, data.value)

@@ -75,3 +75,13 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - Minuteurs : durées de démarrage rapide personnalisables, sonnerie au choix. Chronomètre : signal sonore optionnel (unique ou répété) avec sonnerie au choix.
 - **Sauvegarde vers OneDrive** : le sélecteur de création de fichier Android ne propose que les services qui l'implémentent (souvent seulement Google Drive). Prévoir en plus un bouton de **partage** (FileProvider + `ACTION_SEND`) : la liste de partage propose OneDrive.
 - Calendrier : distinguer visuellement les jours marqués à la main (fond coloré, modifiables d'un toucher) des jours couverts par une exception avancée ou l'agenda (contour), sinon l'utilisateur croit que le démarquage échoue.
+
+## 11. Ajouts de la version 1.6
+- **Écran Diagnostic** (priorité fiabilité) : autorisations avec bouton de correction, alarmes réellement enregistrées (`PendingIntent` `FLAG_NO_CREATE`), comparaison avec `AlarmManager.nextAlarmClock`, volume Alarme, batterie, fichiers audio manquants, derniers événements, tests « sonner dans 10 s / 1 min » par le vrai chemin, bouton « Reprogrammer tout ».
+- Une alerte doit **mener directement** à l'écran système concerné (pas à un menu intermédiaire).
+- Un clic sur le bandeau « prochain réveil » **met l'alarme en évidence** (défilement + cadre).
+- Aperçu des fonds d'écran du réveil (vignettes + plein écran) ; sélecteur de couleurs **qui passe à la ligne** (jamais de rangée qui déborde), création de couleur par curseurs et couleurs enregistrées.
+- **Profils** : groupes d'alarmes appliqués d'un coup (active les membres, désactive les autres).
+- **Notification du chronomètre** (compteur système, boutons Pause/Tour/Reprendre/Réinitialiser).
+- Règle de mise en page : tout ensemble d'éléments de largeur variable (pastilles, couleurs) utilise `FlowRow`.
+- **Bouton « Ignorer » dans la notification du prochain réveil** : visible quand l'alarme ou la relance est dans moins de X min (15 par défaut, réglable, 0 = jamais). Il saute uniquement cette sonnerie (exception « sautée une fois » ; une alarme « une fois » est désactivée ; une relance est annulée). Pour que le bouton apparaisse à temps, programmer un rafraîchissement exact à T−24 h et à T−X min.

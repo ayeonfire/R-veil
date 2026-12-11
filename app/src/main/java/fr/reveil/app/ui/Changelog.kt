@@ -4,6 +4,16 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.6", "10 déc. 2026", listOf(
+            "Écran Diagnostic : autorisations, alarmes réellement enregistrées dans le système, cohérence avec la prochaine alarme du téléphone, volume, batterie, derniers événements, tests en un geste (10 s ou 1 min) et reprogrammation.",
+            "L'alerte d'autorisations manquantes ouvre directement l'écran système concerné (et propose le Diagnostic).",
+            "Toucher le bandeau « Prochain réveil » fait défiler jusqu'à l'alarme concernée et l'entoure d'un cadre.",
+            "Fonds d'écran du réveil : vignettes et aperçu plein écran (Nuit, Aube, Forêt, Noir).",
+            "Couleurs d'accent : la liste passe à la ligne (plus de débordement), création d'une couleur (teinte, intensité, luminosité) et enregistrement de vos couleurs.",
+            "Profils : groupes d'alarmes (ex. Semaine travaillée, Vacances) appliqués d'un geste ; création depuis une sélection ou les alarmes actives.",
+            "Notification du prochain réveil : bouton « Ignorer » quand l'alarme (ou la relance) est dans moins de 15 min (réglable) ; saute uniquement cette sonnerie.",
+            "Notification du chronomètre pendant qu'il tourne, avec boutons Pause / Tour / Reprendre / Réinitialiser.",
+        )),
         Entry("1.5", "10 déc. 2026", listOf(
             "L'APK s'appelle désormais Horloge-debug.apk.",
             "Alarmes triées du réveil le plus proche (en haut) au plus lointain (en bas).",

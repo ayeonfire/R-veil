@@ -21,8 +21,13 @@ object AlarmScheduler {
     const val ACTION_BACKUP_FIRE = "fr.reveil.app.BACKUP_FIRE"
     const val ACTION_TIMER = "fr.reveil.app.TIMER"
     const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
+    const val ACTION_SKIP_NEXT = "fr.reveil.app.SKIP_NEXT"
+    const val EXTRA_SKIP_SNOOZE = "skipSnooze"
     const val ACTION_SW_SIGNAL = "fr.reveil.app.SW_SIGNAL"
     const val SW_RING_ID = -900
+    const val ACTION_SW_TOGGLE = "fr.reveil.app.SW_TOGGLE"
+    const val ACTION_SW_LAP = "fr.reveil.app.SW_LAP"
+    const val ACTION_SW_RESET = "fr.reveil.app.SW_RESET"
     private const val SW_CODE = 6_000_000
     /** Les sonneries de minuteur utilisent l'identifiant -1000 - id du minuteur. */
     const val TIMER_RING_BASE = -1000
@@ -88,6 +93,11 @@ object AlarmScheduler {
         }
     }
 
+    /** Diagnostic : l'alarme est-elle bien enregistrée auprès du système ? */
+    fun isRegistered(ctx: Context, id: Int): Boolean = operation(ctx, id, false, PendingIntent.FLAG_NO_CREATE) != null
+    fun isBackupRegistered(ctx: Context, id: Int): Boolean = generic(ctx, ACTION_BACKUP_FIRE, BACKUP_OFFSET + id, PendingIntent.FLAG_NO_CREATE) != null
+    fun systemNextAlarmMillis(ctx: Context): Long? = am(ctx).nextAlarmClock?.triggerTime
+
     fun timerRingId(timerId: Int) = TIMER_RING_BASE - timerId
     fun isTimerRing(id: Int) = id <= TIMER_RING_BASE
 
@@ -137,6 +147,7 @@ object AlarmScheduler {
         rescheduleStopwatch(ctx, data, nowMs)
         runCatching { BedtimeScheduler.schedule(ctx, data, now) }
         scheduleRefresh(ctx, data, now)
+        runCatching { StopwatchNotifier.refresh(ctx, data) }
         NextAlarmDisplay.refresh(ctx, data)
     }
 
@@ -166,12 +177,13 @@ object AlarmScheduler {
 
     /** Fait apparaître la notification « prochain réveil » exactement 24 h avant l'alarme. */
     private fun scheduleRefresh(ctx: Context, data: AppData, now: ZonedDateTime) {
-        val next = NextOccurrence.nextOverall(data, now)
-        val at = next?.at?.toInstant()?.toEpochMilli()?.minus(24 * 3600_000L)
-        if (at == null || at <= System.currentTimeMillis()) { cancelGeneric(ctx, ACTION_REFRESH, REFRESH_CODE); return }
-        generic(ctx, ACTION_REFRESH, REFRESH_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let {
-            runCatching { am(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 1_000, it) }
-        }
+        val nextAt = NextOccurrence.nextOverall(data, now)?.at?.toInstant()?.toEpochMilli()
+        val nowMs = System.currentTimeMillis()
+        val win = data.settings.skipWindowMinutes * 60_000L
+        // Deux moments où la notification change : 24 h avant (elle apparaît) et X min avant (le bouton « Ignorer » apparaît).
+        val at = listOfNotNull(nextAt?.minus(24 * 3600_000L), if (win > 0) nextAt?.minus(win) else null).filter { it > nowMs }.minOrNull()
+        if (at == null) { cancelGeneric(ctx, ACTION_REFRESH, REFRESH_CODE); return }
+        generic(ctx, ACTION_REFRESH, REFRESH_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setBackup(ctx, at + 1_000, it) }
     }
 
     fun snooze(ctx: Context, alarmId: Int, newCount: Int, minutes: Int) {

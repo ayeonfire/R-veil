@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 
 package fr.reveil.app.ui
 
@@ -15,7 +15,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import fr.reveil.app.model.Profile
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -94,6 +103,8 @@ fun AlarmListScreen(
     onToggle: (Int, Boolean) -> Unit,
     onSkipNext: (Int) -> Unit,
     onBulk: (BulkAction, Set<Int>) -> Unit,
+    onDiagnostic: () -> Unit,
+    vm: MainViewModel,
     bottomBar: @Composable () -> Unit,
 ) {
     NotificationPermissionRequest()
@@ -118,6 +129,14 @@ fun AlarmListScreen(
 
     var selected by remember { mutableStateOf(setOf<Int>()) }
     val selecting = selected.isNotEmpty()
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var highlight by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(highlight) { if (highlight != null) { delay(3500); highlight = null } }
+    var showProfiles by remember { mutableStateOf(false) }
+    var profileEdit by remember { mutableStateOf<Profile?>(null) }
+    val showProfilesRow = data.profiles.isNotEmpty() || data.alarms.size > 1
+    val showHint = data.alarms.isNotEmpty() && !selecting
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     BackHandler(enabled = selecting) { selected = emptySet() }
@@ -138,6 +157,7 @@ fun AlarmListScreen(
                                 DropdownMenuItem(text = { Text("Activer") }, onClick = { menu = false; onBulk(BulkAction.ENABLE, selected); selected = emptySet() })
                                 DropdownMenuItem(text = { Text("Désactiver") }, onClick = { menu = false; onBulk(BulkAction.DISABLE, selected); selected = emptySet() })
                                 DropdownMenuItem(text = { Text("Dupliquer") }, onClick = { menu = false; onBulk(BulkAction.DUPLICATE, selected); selected = emptySet() })
+                                DropdownMenuItem(text = { Text("Créer un profil") }, onClick = { menu = false; profileEdit = Profile(0, "", selected.toList()); selected = emptySet() })
                                 DropdownMenuItem(text = { Text("Tout sélectionner") }, onClick = { menu = false; selected = data.alarms.map { it.id }.toSet() })
                             }
                         }
@@ -166,15 +186,43 @@ fun AlarmListScreen(
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize(),
+            state = listState,
             contentPadding = PaddingValues(
                 start = 16.dp, end = 16.dp,
                 top = pad.calculateTopPadding() + 4.dp, bottom = pad.calculateBottomPadding() + 96.dp,
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "next") { NextAlarmBanner(next, now, bed) }
-            if (!perms.allGood) item(key = "warn") { WarningCard("Des autorisations manquent : le réveil pourrait ne pas s'afficher ou être retardé.", "Corriger", onSettings) }
-            warnings.forEachIndexed { i, w -> item(key = "bw$i") { WarningCard(w, null, {}) } }
+            item(key = "next") {
+                NextAlarmBanner(next, now, bed) {
+                    val id = next?.alarmId
+                    val idx = sorted.indexOfFirst { it.id == id }
+                    if (idx >= 0) {
+                        highlight = id
+                        val base = 1 + (if (showProfilesRow) 1 else 0) + (if (!perms.allGood) 1 else 0) + warnings.size + (if (showHint) 1 else 0)
+                        scope.launch { listState.animateScrollToItem(base + idx) }
+                    }
+                }
+            }
+            if (showProfilesRow) item(key = "profiles") {
+                val enabledIds = data.alarms.filter { it.enabled }.map { it.id }.toSet()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    data.profiles.forEach { p ->
+                        FilterChip(selected = p.alarmIds.toSet() == enabledIds, onClick = { vm.applyProfile(p.id) }, label = { Text(p.name) })
+                    }
+                    FilterChip(selected = false, onClick = { showProfiles = true }, label = { Text(if (data.profiles.isEmpty()) "Créer un profil…" else "Profils…") })
+                }
+            }
+            if (!perms.allGood) item(key = "warn") {
+                WarningCard(
+                    "Autorisations manquantes : ${perms.missingNames().joinToString(", ")}. Le réveil pourrait être retardé ou ne pas s'afficher.",
+                    listOf(
+                        "Corriger" to { perms.fixIntent(ctx)?.let { SystemScreens.open(ctx, it) } ?: onSettings() },
+                        "Diagnostic" to onDiagnostic,
+                    ),
+                )
+            }
+            warnings.forEachIndexed { i, w -> item(key = "bw$i") { WarningCard(w, emptyList()) } }
             if (data.alarms.isEmpty()) item(key = "empty") {
                 Text(
                     "Aucune alarme pour l'instant.\nTouchez « Ajouter » pour créer votre premier réveil.",
@@ -190,9 +238,26 @@ fun AlarmListScreen(
                     onClick = { if (selecting) selected = if (a.id in selected) selected - a.id else selected + a.id else onOpen(a.id) },
                     onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); selected = selected + a.id },
                     onToggle = { on -> if (!on && a.mode != ScheduleMode.ONCE) askOff = a else onToggle(a.id, on) },
+                    highlighted = highlight == a.id,
                     modifier = Modifier.animateItem(),
                 )
             }
+        }
+    }
+
+    if (showProfiles) ProfilesDialog(
+        data, onDismiss = { showProfiles = false },
+        onApply = { vm.applyProfile(it); showProfiles = false },
+        onEdit = { profileEdit = it; showProfiles = false },
+        onDelete = { vm.deleteProfile(it) },
+        onNew = {
+            profileEdit = Profile(0, "", data.alarms.filter { it.enabled }.map { it.id }); showProfiles = false
+        },
+    )
+    profileEdit?.let { p ->
+        ProfileEditor(p, data, onDismiss = { profileEdit = null }) { saved ->
+            vm.saveProfile(if (saved.id == 0) saved.copy(id = vm.newProfileId()) else saved)
+            profileEdit = null
         }
     }
 
@@ -259,9 +324,10 @@ private fun NotificationPermissionRequest() {
 
 /** Bandeau compact (volontairement différent d'une carte d'alarme). */
 @Composable
-private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, bed: BedtimePlanner.Bedtime?) {
+private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, bed: BedtimePlanner.Bedtime?, onClick: () -> Unit) {
     Surface(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -287,24 +353,83 @@ private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, 
 }
 
 @Composable
-private fun WarningCard(text: String, action: String?, onFix: () -> Unit) {
+private fun WarningCard(text: String, actions: List<Pair<String, () -> Unit>>) {
     Card(
         Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.Warning, null)
-            Spacer(Modifier.width(12.dp))
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            if (action != null) TextButton(onClick = onFix) { Text(action) }
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Warning, null)
+                Spacer(Modifier.width(12.dp))
+                Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (actions.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                actions.forEach { (label, act) -> TextButton(onClick = act) { Text(label) } }
+            }
         }
     }
 }
 
 @Composable
+private fun ProfilesDialog(
+    data: AppData, onDismiss: () -> Unit, onApply: (Int) -> Unit, onEdit: (Profile) -> Unit, onDelete: (Int) -> Unit, onNew: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Profils d'alarmes") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Un profil est un groupe d'alarmes. L'appliquer active ses alarmes et désactive toutes les autres.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                data.profiles.forEach { p ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name, style = MaterialTheme.typography.titleSmall)
+                            Text("${p.alarmIds.size} alarme(s)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        TextButton(onClick = { onApply(p.id) }) { Text("Appliquer") }
+                        TextButton(onClick = { onEdit(p) }) { Text("Modifier") }
+                        IconButton(onClick = { onDelete(p.id) }) { Icon(Icons.Default.Delete, "Supprimer le profil") }
+                    }
+                }
+                TextButton(onClick = onNew) { Text("Nouveau profil (à partir des alarmes actives)") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+    )
+}
+
+@Composable
+private fun ProfileEditor(initial: Profile, data: AppData, onDismiss: () -> Unit, onSave: (Profile) -> Unit) {
+    var name by remember { mutableStateOf(initial.name) }
+    var ids by remember { mutableStateOf(initial.alarmIds.toSet()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (initial.id == 0) "Nouveau profil" else "Modifier le profil") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(name, { name = it.take(24) }, label = { Text("Nom (ex. Semaine travaillée, Vacances)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("Alarmes de ce profil :", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                data.alarms.sortedBy { it.minuteOfDay }.forEach { a ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = a.id in ids, onCheckedChange = { ids = if (it) ids + a.id else ids - a.id })
+                        Text("${Format.minutes(a.minuteOfDay)}  ${a.label}".trim(), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onSave(initial.copy(name = name.trim(), alarmIds = ids.toList())) }) { Text("Enregistrer") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+    )
+}
+
+@Composable
 private fun AlarmCard(
     a: Alarm, data: AppData, now: ZonedDateTime, selecting: Boolean, isSelected: Boolean,
-    onClick: () -> Unit, onLongClick: () -> Unit, onToggle: (Boolean) -> Unit, modifier: Modifier,
+    onClick: () -> Unit, onLongClick: () -> Unit, onToggle: (Boolean) -> Unit, highlighted: Boolean, modifier: Modifier,
 ) {
     val next = remember(a, data, now) { NextOccurrence.nextForAlarm(a, data, now) }
     val reduce = LocalReduceMotion.current
@@ -327,8 +452,9 @@ private fun AlarmCard(
     Card(
         modifier = modifier.fillMaxWidth().scale(scale).combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(24.dp),
+        border = if (highlighted) BorderStroke(3.dp, MaterialTheme.colorScheme.secondary) else null,
         colors = CardDefaults.cardColors(
-            containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = if (isSelected || highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
         ),
     ) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {

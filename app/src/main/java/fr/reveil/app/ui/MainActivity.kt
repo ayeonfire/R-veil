@@ -87,7 +87,8 @@ private fun App(vm: MainViewModel, data: AppData) {
                 ) }
             }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })
-            r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" })
+            r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" }, onDiagnostic = { route = "diagnostic" })
+            r == "diagnostic" -> DiagnosticScreen(data, vm, onBack = { route = "list" })
             r == "timers" -> TimerScreen(data, vm, bottom)
             r == "stopwatch" -> StopwatchScreen(data, vm, bottom)
             else -> AlarmListScreen(
@@ -99,6 +100,8 @@ private fun App(vm: MainViewModel, data: AppData) {
                 onToggle = vm::setEnabled,
                 onSkipNext = vm::skipNext,
                 onBulk = vm::bulk,
+                onDiagnostic = { route = "diagnostic" },
+                vm = vm,
                 bottomBar = bottom,
             )
         }

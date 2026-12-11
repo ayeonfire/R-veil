@@ -15,6 +15,8 @@ object Notifications {
     const val CH_BEDTIME = "bedtime"
     const val CH_NEXT2 = "next2"
     const val ID_BEDTIME = 1003
+    const val CH_STOPWATCH = "stopwatch"
+    const val ID_STOPWATCH = 1004
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -37,7 +39,11 @@ object Notifications {
             setSound(null, null); enableVibration(false); setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        nm.createNotificationChannels(listOf(ring, next, bed, next2))
+        val sw = NotificationChannel(CH_STOPWATCH, "Chronomètre", NotificationManager.IMPORTANCE_LOW).apply {
+            description = "Chronomètre en cours, avec boutons Pause et Tour"
+            setShowBadge(false)
+        }
+        nm.createNotificationChannels(listOf(ring, next, bed, next2, sw))
     }
 
     fun canPost(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled()

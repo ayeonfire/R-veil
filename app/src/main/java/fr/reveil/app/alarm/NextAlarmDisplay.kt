@@ -39,7 +39,7 @@ object NextAlarmDisplay {
         val detail = listOf(
             Format.dayLabel(next.at.toLocalDate()), next.label, if (next.snoozed) "relance" else "",
         ).filter { it.isNotBlank() }.joinToString(" · ")
-        val n = NotificationCompat.Builder(ctx, Notifications.CH_NEXT2)
+        val b = NotificationCompat.Builder(ctx, Notifications.CH_NEXT2)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle("Prochain réveil : ${Format.time(next.at)}")
             .setContentText(detail)
@@ -53,7 +53,18 @@ object NextAlarmDisplay {
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
-            .build()
-        nm.notify(Notifications.ID_NEXT, n)
+        // Bouton « Ignorer » : seulement quand le réveil (ou la relance) est proche.
+        val win = data.settings.skipWindowMinutes
+        val remainingMs = next.at.toInstant().toEpochMilli() - System.currentTimeMillis()
+        if (win > 0 && remainingMs <= win * 60_000L) {
+            val skip = PendingIntent.getBroadcast(
+                ctx, 21,
+                Intent(ctx, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION_SKIP_NEXT)
+                    .putExtra(AlarmScheduler.EXTRA_ID, next.alarmId).putExtra(AlarmScheduler.EXTRA_SKIP_SNOOZE, next.snoozed),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            b.addAction(0, if (next.snoozed) "Ignorer la relance" else "Ignorer cette alarme", skip)
+        }
+        nm.notify(Notifications.ID_NEXT, b.build())
     }
 }

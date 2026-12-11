@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.reveil.app.ui.theme.ReveilTheme
+import fr.reveil.app.ui.ringGradient
 import fr.reveil.app.reveil
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -146,12 +147,7 @@ class AlarmActivity : ComponentActivity() {
 @Composable
 private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model.RingTheme, onStop: () -> Unit, onSnooze: () -> Unit) {
     val accent = MaterialTheme.colorScheme.secondary
-    val bg = when (theme) {
-        fr.reveil.app.model.RingTheme.NIGHT -> listOf(Color(0xFF2B3B6E), Navy, Color(0xFF0B1020))
-        fr.reveil.app.model.RingTheme.DAWN -> listOf(Color(0xFF6B4A7A), Color(0xFF3A2B52), Color(0xFF1A1226))
-        fr.reveil.app.model.RingTheme.FOREST -> listOf(Color(0xFF2A5C52), Color(0xFF173A34), Color(0xFF08181A))
-        fr.reveil.app.model.RingTheme.BLACK -> listOf(Color.Black, Color.Black, Color.Black)
-    }
+    val bg = ringGradient(theme)
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1000) } }
     val haptic = LocalHapticFeedback.current

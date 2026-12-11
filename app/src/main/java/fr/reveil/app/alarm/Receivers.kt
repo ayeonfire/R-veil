@@ -16,7 +16,17 @@ import java.time.ZoneId
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = context.reveil.store
-        if (intent.action == AlarmScheduler.ACTION_REFRESH) { NextAlarmDisplay.refresh(context); return }
+        if (intent.action == AlarmScheduler.ACTION_REFRESH) { AlarmScheduler.rescheduleAll(context); return } // met à jour la notification et programme le prochain rafraîchissement
+        if (intent.action == AlarmScheduler.ACTION_SKIP_NEXT) {
+            val skipId = intent.getIntExtra(AlarmScheduler.EXTRA_ID, Int.MIN_VALUE)
+            if (skipId != Int.MIN_VALUE) AlarmSkip.skipUpcoming(context, skipId, intent.getBooleanExtra(AlarmScheduler.EXTRA_SKIP_SNOOZE, false))
+            return
+        }
+        when (intent.action) {
+            AlarmScheduler.ACTION_SW_TOGGLE -> { StopwatchOps.toggle(context); return }
+            AlarmScheduler.ACTION_SW_LAP -> { StopwatchOps.lap(context); return }
+            AlarmScheduler.ACTION_SW_RESET -> { StopwatchOps.reset(context); return }
+        }
         if (intent.action == AlarmScheduler.ACTION_SW_SIGNAL) {
             AlarmService.start(context, AlarmScheduler.SW_RING_ID, 0)
             AlarmScheduler.rescheduleAll(context) // programme le signal suivant s'il est répété

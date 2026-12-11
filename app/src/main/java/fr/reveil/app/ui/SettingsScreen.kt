@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package fr.reveil.app.ui
 
@@ -8,6 +8,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
@@ -63,7 +69,7 @@ import fr.reveil.app.model.HolidayRegion
 import fr.reveil.app.model.ThemeMode
 
 @Composable
-fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
+fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagnostic: () -> Unit) {
     val ctx = LocalContext.current
     val resume = rememberOnResumeCounter()
     val perms = remember(resume) { ctx.permissionState() }
@@ -90,16 +96,13 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
         ) {
             Group("Apparence") {
                 ChipRow(ThemeMode.entries, s.theme, { it.label() }) { t -> vm.updateSettings { it.copy(theme = t) } }
-                AccentPicker(s.accentHex) { hex -> vm.updateSettings { it.copy(accentHex = hex) } }
-                Text("Fond de l'écran de réveil", style = MaterialTheme.typography.bodyMedium)
-                ChipRow(fr.reveil.app.model.RingTheme.entries, s.ringTheme, {
-                    when (it) {
-                        fr.reveil.app.model.RingTheme.NIGHT -> "Nuit"
-                        fr.reveil.app.model.RingTheme.DAWN -> "Aube"
-                        fr.reveil.app.model.RingTheme.FOREST -> "Forêt"
-                        fr.reveil.app.model.RingTheme.BLACK -> "Noir (OLED)"
-                    }
-                }) { r -> vm.updateSettings { it.copy(ringTheme = r) } }
+                AccentPicker(
+                    s.accentHex, s.savedColors,
+                    onPick = { hex -> vm.updateSettings { it.copy(accentHex = hex) } },
+                    onSave = { hex -> vm.updateSettings { it.copy(savedColors = (it.savedColors + hex).distinct().take(12), accentHex = hex) } },
+                    onDeleteSaved = { hex -> vm.updateSettings { it.copy(savedColors = it.savedColors - hex, accentHex = "") } },
+                )
+                RingThemePicker(s.ringTheme, fr.reveil.app.ui.theme.parseAccent(s.accentHex)) { r -> vm.updateSettings { it.copy(ringTheme = r) } }
             }
             Group("Jours fériés") {
                 ChipRow(HolidayRegion.entries, s.region, { it.label }) { r -> vm.updateSettings { it.copy(region = r) } }
@@ -109,6 +112,8 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 LabeledSlider("Arrêt automatique après (0 = jamais)", s.autoStopMinutes, 0..30, " min") { m -> vm.updateSettings { it.copy(autoStopMinutes = m) } }
                 ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,
                     subtitle = "Visible aussi écran verrouillé, avec compte à rebours système") { v -> vm.updateSettings { it.copy(showNextAlarm24h = v) } }
+                LabeledSlider("Bouton « Ignorer » si le réveil est dans moins de (0 = jamais)", s.skipWindowMinutes, 0..60, " min") { m -> vm.updateSettings { it.copy(skipWindowMinutes = m) } }
+                Text("« Ignorer » saute uniquement cette sonnerie (ou cette relance) ; l'alarme reprend à sa prochaine occurrence.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             BedtimeGroup(data, vm)
             CalendarGroup(data, vm)
@@ -152,7 +157,8 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 Text("« Envoyer vers… » ouvre la liste de partage Android : choisissez OneDrive (ou tout autre service installé). L'export contient alarmes, congés, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
                     style = MaterialTheme.typography.bodySmall)
             }
-            Group("Nouveautés et diagnostic") {
+            Group("Diagnostic et nouveautés") {
+                Button(onClick = onDiagnostic) { Text("Diagnostic du réveil") }
                 OutlinedButton(onClick = { showChangelog = true }) { Text("Journal des modifications") }
                 OutlinedButton(onClick = { showLog = true }) { Text("Journal des sonneries") }
                 Text("Le journal des sonneries indique, pour chaque alarme, si elle a sonné, été ignorée (agenda), relancée ou arrêtée : utile si une alarme n'a pas sonné.", style = MaterialTheme.typography.bodySmall)
@@ -391,24 +397,111 @@ private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
 }
 
 @Composable
-private fun AccentPicker(current: String, onPick: (String) -> Unit) {
+private fun AccentPicker(
+    current: String, saved: List<String>,
+    onPick: (String) -> Unit, onSave: (String) -> Unit, onDeleteSaved: (String) -> Unit,
+) {
     val presets = listOf("#4A919E", "#5B6CC0", "#BED3C3", "#EBACA2", "#CE6A6B", "#E39B4D", "#8B6FC9")
     val selected = current.ifBlank { "#4A919E" }
-    var custom by remember(current) { mutableStateOf(if (current.isBlank() || presets.any { it.equals(current, true) }) "" else current) }
+    val hsv0 = remember(current) { FloatArray(3).also { android.graphics.Color.colorToHSV(fr.reveil.app.ui.theme.parseAccent(selected).toArgb(), it) } }
+    var h by remember(current) { mutableStateOf(hsv0[0]) }
+    var sat by remember(current) { mutableStateOf(hsv0[1]) }
+    var v by remember(current) { mutableStateOf(hsv0[2]) }
+    val mine = androidx.compose.ui.graphics.Color.hsv(h, sat.coerceIn(0f, 1f), v.coerceIn(0f, 1f))
+    val mineHex = "#%06X".format(0xFFFFFF and mine.toArgb())
+
     Text("Couleur d'accent", style = MaterialTheme.typography.bodyMedium)
-    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        presets.forEach { hex ->
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        (presets + saved).distinct().forEach { hex ->
             val on = hex.equals(selected, true)
             androidx.compose.foundation.layout.Box(
-                Modifier.size(38.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape)
                     .background(fr.reveil.app.ui.theme.parseAccent(hex))
                     .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape)
                     .clickable { onPick(if (hex == "#4A919E") "" else hex) },
             )
         }
     }
-    OutlinedTextField(
-        custom, { custom = it.take(7); if (Regex("^#[0-9A-Fa-f]{6}$").matches(custom)) onPick(custom) },
-        label = { Text("Couleur personnalisée (#RRGGBB)") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-    )
+    if (saved.any { it.equals(selected, true) }) TextButton(onClick = { onDeleteSaved(selected) }) { Text("Supprimer cette couleur enregistrée") }
+
+    Text("Créer une couleur", style = MaterialTheme.typography.bodyMedium)
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(mine)
+                .border(1.dp, MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape),
+        )
+        Text(mineHex, style = MaterialTheme.typography.titleSmall)
+    }
+    Text("Teinte", style = MaterialTheme.typography.labelMedium)
+    androidx.compose.material3.Slider(value = h, onValueChange = { h = it }, valueRange = 0f..360f)
+    Text("Intensité", style = MaterialTheme.typography.labelMedium)
+    androidx.compose.material3.Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+    Text("Luminosité", style = MaterialTheme.typography.labelMedium)
+    androidx.compose.material3.Slider(value = v, onValueChange = { v = it }, valueRange = 0.2f..1f)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { onPick(mineHex) }) { Text("Utiliser") }
+        OutlinedButton(onClick = { onSave(mineHex) }) { Text("Enregistrer cette couleur") }
+    }
 }
+
+/** Fonds de l'écran de réveil : vignettes cliquables + aperçu plein écran. */
+@Composable
+private fun RingThemePicker(current: fr.reveil.app.model.RingTheme, accent: androidx.compose.ui.graphics.Color, onPick: (fr.reveil.app.model.RingTheme) -> Unit) {
+    var preview by remember { mutableStateOf(false) }
+    Text("Fond de l'écran de réveil", style = MaterialTheme.typography.bodyMedium)
+    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        fr.reveil.app.model.RingTheme.entries.forEach { t ->
+            val on = t == current
+            androidx.compose.foundation.layout.Box(
+                Modifier.weight(1f).androidx_aspect(0.62f).clip(RoundedCornerShape(16.dp))
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                    .clickable { onPick(t) },
+                contentAlignment = Alignment.Center,
+            ) {
+                RingBackdrop(t, accent, 0.25f, Modifier.fillMaxSize())
+                Text("07:00", color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.Light)
+                Text(
+                    ringThemeLabel(t), Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp),
+                    color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), fontSize = 11.sp,
+                )
+            }
+        }
+    }
+    OutlinedButton(onClick = { preview = true }) { Text("Aperçu plein écran") }
+    if (preview) RingPreviewDialog(current, accent, onPick) { preview = false }
+}
+
+@Composable
+private fun RingPreviewDialog(
+    initial: fr.reveil.app.model.RingTheme, accent: androidx.compose.ui.graphics.Color,
+    onApply: (fr.reveil.app.model.RingTheme) -> Unit, onClose: () -> Unit,
+) {
+    var t by remember { mutableStateOf(initial) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            RingBackdrop(t, accent, 0.25f, Modifier.fillMaxSize())
+            Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Text("07:30", color = androidx.compose.ui.graphics.Color.White, fontSize = 110.sp, fontWeight = FontWeight.ExtraLight)
+                Text("Lundi 12 janvier", color = androidx.compose.ui.graphics.Color(0xFFBED3C3), fontSize = 20.sp)
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(26.dp)).background(androidx.compose.ui.graphics.Color(0xFFCE6A6B)),
+                    contentAlignment = Alignment.Center,
+                ) { Text("ARRÊTER LE RÉVEIL", color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold) }
+                androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    fr.reveil.app.model.RingTheme.entries.forEach { r ->
+                        androidx.compose.material3.FilterChip(selected = r == t, onClick = { t = r }, label = { Text(ringThemeLabel(r)) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onApply(t); onClose() }) { Text("Choisir ce fond") }
+                    TextButton(onClick = onClose) { Text("Fermer", color = androidx.compose.ui.graphics.Color.White) }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.androidx_aspect(ratio: Float): Modifier = this.then(Modifier.aspectRatio(ratio))
