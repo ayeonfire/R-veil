@@ -396,7 +396,15 @@ private fun BedtimeGroup(data: AppData, vm: MainViewModel) {
 private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
     val ctx = LocalContext.current
     var tick by remember { mutableStateOf(0) }
-    val folder = remember(tick) { fr.reveil.app.data.AutoBackup.folder(ctx) }
+    val on = remember(tick) { fr.reveil.app.data.AutoBackup.isOn(ctx) }
+    val cloud = remember(tick) { fr.reveil.app.data.AutoBackup.file(ctx) != null }
+    val cloudPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            runCatching { fr.reveil.app.data.AutoBackup.setFile(ctx, uri) }.onFailure { onMessage("Emplacement refusé : ${it.message}") }
+            Thread { fr.reveil.app.data.AutoBackup.backupNow(ctx) }.also { it.start(); it.join(8000) }
+            tick++
+        }
+    }
     val status = remember(tick) { fr.reveil.app.data.AutoBackup.status(ctx) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -407,17 +415,21 @@ private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
     }
     Group("Sauvegarde automatique") {
         Text(status, style = MaterialTheme.typography.bodyMedium)
-        Button(shape = ButtonShape, onClick = { picker.launch(null) }) { Text(if (folder == null) "Choisir le dossier de sauvegarde" else "Changer de dossier") }
-        if (folder != null) {
+        Button(shape = ButtonShape, onClick = { cloudPicker.launch(fr.reveil.app.data.AutoBackup.CLOUD_FILE) }) {
+            Text(if (cloud) "Changer le fichier dans le cloud" else "Sauvegarder dans le cloud (Drive, OneDrive…)")
+        }
+        OutlinedButton(shape = ButtonShape, onClick = { picker.launch(null) }) { Text("Choisir un dossier du téléphone") }
+        if (on) {
             OutlinedButton(shape = ButtonShape, onClick = {
                 Thread { fr.reveil.app.data.AutoBackup.backupNow(ctx) }.also { it.start(); it.join(4000) }; tick++
             }) { Text("Sauvegarder maintenant") }
-            OutlinedButton(shape = ButtonShape, onClick = { onMessage(vm.restoreFromBackupFolder()) }) { Text("Restaurer depuis ce dossier") }
+            OutlinedButton(shape = ButtonShape, onClick = { onMessage(vm.restoreFromBackupFolder()) }) { Text("Restaurer cette sauvegarde") }
             TextButton(onClick = { fr.reveil.app.data.AutoBackup.clear(ctx); tick++ }) { Text("Désactiver") }
         }
         Text(
             "Le fichier est mis à jour 5 secondes après chaque modification, et au moins une fois par jour. " +
-                "Choisissez un dossier synchronisé (Drive, OneDrive…) pour le garder si le téléphone est perdu. " +
+                "Cloud : choisissez Drive ou OneDrive dans la liste (leur application doit être installée et connectée) ; " +
+                "c'est elle qui envoie le fichier en ligne, le réveil n'a pas besoin d'Internet pour sonner. " +
                 "En complément, la sauvegarde Android (Google) restaure automatiquement alarmes et réglages après une réinstallation, " +
                 "mais pas les fichiers audio ; ouvrez alors l'application une fois.",
             style = MaterialTheme.typography.bodySmall,

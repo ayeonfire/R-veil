@@ -2,6 +2,7 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.domain.BulkEdit
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.BorderStroke
@@ -216,6 +217,68 @@ fun EditAlarmScreen(
         title = { Text("Enregistrer les modifications ?") },
         text = { Text(error?.let { "Impossible d'enregistrer : $it" } ?: "Sans enregistrement, vos changements seront perdus.") },
         confirmButton = { TextButton(enabled = error == null, onClick = { confirmExit = false; onSave(eff.copy(enabled = true)) }) { Text("Enregistrer") } },
+        dismissButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Abandonner") } },
+    )
+}
+
+/** Modification groupée depuis la sélection multiple : seules les sections changées sont appliquées. */
+@Composable
+fun BulkEditScreen(ids: Set<Int>, data: AppData, onApply: (base: Alarm, edited: Alarm) -> Unit, onBack: () -> Unit) {
+    val base = remember(ids) { data.alarms.first { it.id in ids } }
+    var a by remember(ids) { mutableStateOf(base) }
+    var confirmExit by remember { mutableStateOf(false) }
+    val parts = BulkEdit.changed(base, a)
+    BackHandler(enabled = parts.isNotEmpty()) { confirmExit = true }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Modifier ${ids.size} alarmes") },
+                navigationIcon = { IconButton(onClick = { if (parts.isNotEmpty()) confirmExit = true else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+            )
+        },
+        bottomBar = {
+            Surface(tonalElevation = 3.dp) {
+                Column(Modifier.navigationBarsPadding().padding(16.dp)) {
+                    Text(
+                        if (parts.isEmpty()) "Modifiez une section pour l'appliquer aux ${ids.size} alarmes."
+                        else "Sera appliqué : " + parts.joinToString(", ") { it.label.lowercase() },
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    Button(
+                        shape = ButtonShape, enabled = parts.isNotEmpty(), onClick = { onApply(base, a) },
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
+                    ) { Text("Appliquer aux ${ids.size} alarmes", fontSize = 17.sp) }
+                }
+            }
+        },
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                "Point de départ : les réglages de « ${base.label.ifBlank { Format.minutes(base.minuteOfDay) }} ». " +
+                    "Seules les sections que vous changez seront recopiées ; l'heure, les jours et le nom de chaque alarme ne bougent pas.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone", icon = Icons.Default.Notifications) { SoundEditor(a) { a = it } }
+            Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}", icon = Icons.Default.PlayArrow) {
+                VolumeEditor(a, { a = it }, onTest = null)
+            }
+            Section("Relance (snooze)", if (a.snoozeEnabled) "${a.snoozeMinutes} min, ${a.snoozeMax} fois" else "Désactivée", icon = Icons.Default.Refresh) {
+                SnoozeEditor(a) { a = it }
+            }
+            Section("Vibration", a.vibration.label(), icon = Icons.Default.Phone) { VibrationEditor(a) { a = it } }
+            Section("Exceptions", if (a.skipHolidays) "Jours fériés exclus" else "Sonne aussi les jours fériés", icon = Icons.Default.Info) {
+                ExceptionsEditor(a, data, showList = false) { a = it }
+            }
+        }
+    }
+    if (confirmExit) AlertDialog(
+        onDismissRequest = { confirmExit = false },
+        title = { Text("Appliquer les modifications ?") },
+        text = { Text("Sans cela, vos changements seront perdus.") },
+        confirmButton = { TextButton(onClick = { confirmExit = false; onApply(base, a) }) { Text("Appliquer") } },
         dismissButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Abandonner") } },
     )
 }
@@ -475,7 +538,7 @@ private fun PreviewButton(path: String, startMs: Long, endMs: Long) {
 }
 
 @Composable
-private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: () -> Unit) {
+private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: (() -> Unit)?) {
     LabeledSlider("Volume initial", a.volumeStart, 0..100, " %") { onChange(a.copy(volumeStart = it)) }
     LabeledSlider("Volume final", a.volumeEnd, 0..100, " %") { onChange(a.copy(volumeEnd = it)) }
     LabeledSlider("Durée de progression", a.rampSeconds, 0..180, " s") { onChange(a.copy(rampSeconds = it)) }
@@ -491,7 +554,7 @@ private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: () -> Unit
             "il est alors réglé à 50 % le temps de la sonnerie.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    FilledTonalButton(shape = ButtonShape, onClick = onTest) {
+    if (onTest != null) FilledTonalButton(shape = ButtonShape, onClick = onTest) {
         Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Enregistrer et tester maintenant")
     }
 }
@@ -527,7 +590,7 @@ private fun VibrationEditor(a: Alarm, onChange: (Alarm) -> Unit) {
 }
 
 @Composable
-private fun ExceptionsEditor(a: Alarm, data: AppData, onChange: (Alarm) -> Unit) {
+private fun ExceptionsEditor(a: Alarm, data: AppData, showList: Boolean = true, onChange: (Alarm) -> Unit) {
     ToggleRow(
         "Ne pas sonner les jours fériés", a.skipHolidays, subtitle = "Calendrier : ${data.settings.region.label}",
     ) { onChange(a.copy(skipHolidays = it)) }
@@ -539,6 +602,7 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, onChange: (Alarm) -> Unit)
         "Compter pour le rappel du coucher", a.bedtimeReminder,
         subtitle = "Désactivez pour une sieste ou une alarme secondaire",
     ) { onChange(a.copy(bedtimeReminder = it)) }
+    if (!showList) return
     val mine = data.exceptions.filter { it.alarmId == null || it.alarmId == a.id }
     if (mine.isEmpty()) {
         Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis l'écran Calendrier.", style = MaterialTheme.typography.bodySmall)

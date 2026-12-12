@@ -1,5 +1,6 @@
 package fr.reveil.app.ui
 
+import fr.reveil.app.domain.BulkEdit
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
@@ -144,6 +145,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             BulkAction.DUPLICATE -> ids.forEach { id -> data.value.alarms.firstOrNull { it.id == id }?.let { duplicate(it) } }
             BulkAction.DELETE -> ids.forEach { delete(it) }
         }
+    }
+
+    /** Recopie sur les alarmes [ids] les sections changées entre [base] et [edited]. */
+    fun bulkEdit(ids: Set<Int>, base: Alarm, edited: Alarm) {
+        commit { d -> d.copy(alarms = d.alarms.map { if (it.id in ids) BulkEdit.apply(it, base, edited) else it }) }
+        AudioFiles.cleanup(ctx, data.value)
     }
 
     fun swToggle() = StopwatchOps.toggle(ctx)

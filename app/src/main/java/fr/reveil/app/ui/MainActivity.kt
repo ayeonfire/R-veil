@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,6 +89,11 @@ private fun App(vm: MainViewModel, data: AppData) {
                     onMakeTemplate = { vm.setAlarmTemplate(it) },
                 ) }
             }
+            r.startsWith("bulk:") -> {
+                val ids = remember(r) { r.removePrefix("bulk:").split(",").mapNotNull { it.toIntOrNull() }.filter { id -> data.alarms.any { it.id == id } }.toSet() }
+                if (ids.isEmpty()) LaunchedEffect(Unit) { route = "list" }
+                else BulkEditScreen(ids, data, onApply = { base, edited -> vm.bulkEdit(ids, base, edited); route = "list" }, onBack = { route = "list" })
+            }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })
             r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" }, onDiagnostic = { route = "diagnostic" })
             r == "diagnostic" -> DiagnosticScreen(data, vm, onBack = { route = "list" })
@@ -96,6 +102,7 @@ private fun App(vm: MainViewModel, data: AppData) {
             else -> AlarmListScreen(
                 data = data,
                 onOpen = { route = "edit:$it" },
+                onBulkEdit = { route = "bulk:" + it.joinToString(",") },
                 onAdd = { route = "edit:new" },
                 onCalendar = { route = "calendar" },
                 onSettings = { route = "settings" },

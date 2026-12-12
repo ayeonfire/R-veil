@@ -131,6 +131,15 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - Avant de diagnostiquer un test raté, **vérifier la version installée** (Paramètres › Journal des modifications) : un test a été fait sur l'ancienne APK.
 - `kotlinx.serialization` avec `ignoreUnknownKeys = true` : on peut supprimer un champ du modèle (ex. `musicAtRing`) sans casser l'import des anciennes sauvegardes.
 
-### Sauvegarde vers OneDrive (étudié, non retenu)
+### Ajouts 1.13
+- **Modification groupée** : sélection multiple › « Modifier les réglages… » ; écran qui part des réglages de la première alarme ; seules les sections changées (sonnerie, volume, relance, vibration, exceptions) sont recopiées (`domain/BulkEdit.kt`, testé) ; heure, jours et nom intacts.
+- **Profils** affichés en bas de la liste (fonction secondaire).
+- **Aperçu plein écran** : la fenêtre d'un `Dialog` Compose ne reçoit pas les marges des barres système (même avec `decorFitsSystemWindows = false`) ; les lire dans l'activité (`WindowInsets.systemBars.asPaddingValues()`) et les passer au dialogue.
+- **« 100 % local »** signifie : l'alarme doit sonner sans réseau. Le cloud est permis s'il passe par une autre application.
+
+### Sauvegarde dans le cloud (retenu en 1.13)
+- Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».
+
+### Sauvegarde OneDrive par l'API Microsoft Graph (étudié, non retenu)
 - L'API Microsoft Graph permettrait d'écrire directement dans OneDrive, mais exige la permission Internet, une connexion Microsoft (MSAL, nouvelle dépendance) et l'inscription d'une application Azure : contraire au principe « 100 % local ». Alternatives : « Envoyer vers… » (déjà présent) ou une appli de synchronisation de dossier (ex. *Autosync for OneDrive*) pointée sur le dossier de sauvegarde automatique.
 

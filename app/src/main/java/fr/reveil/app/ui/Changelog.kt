@@ -4,6 +4,12 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.13", "12 déc. 2026", listOf(
+            "Sélection multiple › « Modifier les réglages… » : sonnerie, volume progressif, relance, vibration et exceptions changés en une fois (seules les sections modifiées sont appliquées).",
+            "Sauvegarde automatique dans le cloud : un fichier dans Google Drive ou OneDrive, mis à jour à chaque modification.",
+            "Profils déplacés en bas de la liste des alarmes.",
+            "Aperçu du fond de l'écran de réveil : les boutons restent au-dessus de la barre de navigation.",
+        )),
         Entry("1.12", "12 déc. 2026", listOf(
             "Réglages par défaut : « Utiliser ces réglages pour les nouvelles alarmes » en bas d'une alarme ; résumé et retour aux réglages d'origine dans Paramètres.",
             "Couleurs : saisie directe d'un code hexadécimal (#RRGGBB) dans chaque sélecteur.",

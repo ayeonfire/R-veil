@@ -116,6 +116,7 @@ fun AlarmListScreen(
     onToggle: (Int, Boolean) -> Unit,
     onSkipNext: (Int) -> Unit,
     onBulk: (BulkAction, Set<Int>) -> Unit,
+    onBulkEdit: (Set<Int>) -> Unit,
     onDiagnostic: () -> Unit,
     vm: MainViewModel,
     bottomBar: @Composable () -> Unit,
@@ -167,6 +168,7 @@ fun AlarmListScreen(
                         Box {
                             TextButton(onClick = { menu = true }) { Text("Plus") }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text("Modifier les réglages…") }, onClick = { menu = false; onBulkEdit(selected); selected = emptySet() })
                                 DropdownMenuItem(text = { Text("Activer") }, onClick = { menu = false; onBulk(BulkAction.ENABLE, selected); selected = emptySet() })
                                 DropdownMenuItem(text = { Text("Désactiver") }, onClick = { menu = false; onBulk(BulkAction.DISABLE, selected); selected = emptySet() })
                                 DropdownMenuItem(text = { Text("Dupliquer") }, onClick = { menu = false; onBulk(BulkAction.DUPLICATE, selected); selected = emptySet() })
@@ -212,18 +214,9 @@ fun AlarmListScreen(
                     val idx = sorted.indexOfFirst { it.id == id }
                     if (idx >= 0) {
                         highlight = id
-                        val base = 1 + (if (showProfilesRow) 1 else 0) + (if (!perms.allGood) 1 else 0) + warnings.size + (if (showHint) 1 else 0)
+                        val base = 1 + (if (!perms.allGood) 1 else 0) + warnings.size + (if (showHint) 1 else 0)
                         scope.launch { listState.animateScrollToItem(base + idx) }
                     }
-                }
-            }
-            if (showProfilesRow) item(key = "profiles") {
-                val enabledIds = data.alarms.filter { it.enabled }.map { it.id }.toSet()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    data.profiles.forEach { p ->
-                        FilterChip(selected = p.alarmIds.toSet() == enabledIds, onClick = { vm.applyProfile(p.id) }, label = { Text(p.name) })
-                    }
-                    FilterChip(selected = false, onClick = { showProfiles = true }, label = { Text(if (data.profiles.isEmpty()) "Créer un profil…" else "Profils…") })
                 }
             }
             if (!perms.allGood) item(key = "warn") {
@@ -253,6 +246,16 @@ fun AlarmListScreen(
                     modifier = Modifier.animateItem(),
                 )
             }
+            if (showProfilesRow) item(key = "profiles") { Column {
+                Text("PROFILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                val enabledIds = data.alarms.filter { it.enabled }.map { it.id }.toSet()
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    data.profiles.forEach { p ->
+                        FilterChip(selected = p.alarmIds.toSet() == enabledIds, onClick = { vm.applyProfile(p.id) }, label = { Text(p.name) })
+                    }
+                    FilterChip(selected = false, onClick = { showProfiles = true }, label = { Text(if (data.profiles.isEmpty()) "Créer un profil…" else "Profils…") })
+                }
+            } }
         }
     }
 

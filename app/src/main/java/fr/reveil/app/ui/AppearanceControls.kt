@@ -29,7 +29,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -173,17 +176,19 @@ fun RingThemePicker(s: AppSettings, vm: MainViewModel) {
         )
     }
     OutlinedButton(shape = ButtonShape, onClick = { preview = true }) { Text("Aperçu plein écran") }
-    if (preview) RingPreviewDialog(s, accent, vm) { preview = false }
+    // Lues ici (fenêtre de l'activité) : la fenêtre du dialogue ne reçoit pas les marges des barres système.
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    if (preview) RingPreviewDialog(s, accent, vm, bars) { preview = false }
 }
 
 @Composable
-private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, onClose: () -> Unit) {
+private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, bars: PaddingValues, onClose: () -> Unit) {
     var t by remember { mutableStateOf(s.ringTheme) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize()) {
             RingBackdrop(t, accent, 0.25f, Modifier.fillMaxSize(), s.ringColorHex)
             // Les boutons passaient sous la barre de navigation : on réserve la place des barres système.
-            Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().padding(bars).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.weight(1f))
                 Text("07:30", color = Color.White, fontSize = 110.sp, fontWeight = FontWeight.ExtraLight)
                 Text("Lundi 12 janvier", color = Color(0xFFBED3C3), fontSize = 20.sp)
