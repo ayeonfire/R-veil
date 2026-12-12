@@ -117,6 +117,16 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                 ChipRow(HolidayRegion.entries, s.region, { it.label }) { r -> vm.updateSettings { it.copy(region = r) } }
                 Text("Calculés localement, sans Internet (Pâques et fêtes mobiles incluses).", style = MaterialTheme.typography.bodySmall)
             }
+            Group("Nouvelles alarmes") {
+                val t = s.alarmTemplate
+                Text(
+                    if (t == null) "Réglages d'origine. Pour changer, ouvrez une alarme et touchez « Utiliser ces réglages pour les nouvelles alarmes »."
+                    else "Les nouvelles alarmes reprennent les réglages d'un modèle : ${Format.minutes(t.minuteOfDay)}, ${t.soundName ?: "sonnerie du téléphone"}, " +
+                        "volume ${t.volumeStart} → ${t.volumeEnd} %, relance ${if (t.snoozeEnabled) "${t.snoozeMinutes} min" else "désactivée"}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (t != null) OutlinedButton(shape = ButtonShape, onClick = { vm.setAlarmTemplate(null) }) { Text("Revenir aux réglages d'origine") }
+            }
             Group("Sonnerie") {
                 LabeledSlider("Arrêt automatique après (0 = jamais)", s.autoStopMinutes, 0..30, " min") { m -> vm.updateSettings { it.copy(autoStopMinutes = m) } }
                 ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,

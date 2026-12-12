@@ -43,7 +43,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AutoBackup.request(ctx)
     }
 
-    fun newAlarm(): Alarm = Alarm(id = (data.value.alarms.maxOfOrNull { it.id } ?: 0) + 1)
+    fun newAlarm(): Alarm =
+        (data.value.settings.alarmTemplate ?: Alarm(id = 0)).copy(id = (data.value.alarms.maxOfOrNull { it.id } ?: 0) + 1)
+
+    /** Modèle des nouvelles alarmes : tout sauf le nom et les dates propres à l'alarme ; null = réglages d'origine. */
+    fun setAlarmTemplate(a: Alarm?) = updateSettings {
+        it.copy(alarmTemplate = a?.copy(id = 0, label = "", enabled = true, onceDate = null, dates = emptyList(), weekRefDate = null))
+    }
 
     fun save(a: Alarm) {
         commit { d ->

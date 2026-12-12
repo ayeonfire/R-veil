@@ -120,6 +120,8 @@ data class SoundChoice(val source: SoundSource = SoundSource.SYSTEM, val uri: St
 
 @Serializable
 data class AppSettings(
+    /** Réglages repris par toute nouvelle alarme (heure, jours, son, volume, relance, vibration…) ; null = réglages d'origine. */
+    val alarmTemplate: Alarm? = null,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val region: HolidayRegion = HolidayRegion.METROPOLE,
     /** 0 = jamais. */

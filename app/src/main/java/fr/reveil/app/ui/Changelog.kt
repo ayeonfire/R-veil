@@ -4,6 +4,11 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.12", "12 déc. 2026", listOf(
+            "Réglages par défaut : « Utiliser ces réglages pour les nouvelles alarmes » en bas d'une alarme ; résumé et retour aux réglages d'origine dans Paramètres.",
+            "Couleurs : saisie directe d'un code hexadécimal (#RRGGBB) dans chaque sélecteur.",
+            "Aperçu du fond de l'écran de réveil : les boutons du bas ne passent plus sous la barre de navigation.",
+        )),
         Entry("1.11", "12 déc. 2026", listOf(
             "Playlist : option « Lecture aléatoire » (commence par un titre tiré au hasard).",
             "La playlist démarre toujours dès la sonnerie : l'option « après l'arrêt » est supprimée.",

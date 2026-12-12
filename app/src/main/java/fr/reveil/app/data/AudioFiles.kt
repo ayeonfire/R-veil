@@ -47,7 +47,8 @@ object AudioFiles {
 
     /** Supprime les copies qui ne sont plus utilisées par aucune alarme. */
     fun cleanup(ctx: Context, data: AppData) {
-        val used = (data.alarms.mapNotNull { it.soundUri } + listOfNotNull(data.settings.timerSound.uri, data.settings.swSound.uri)).toSet()
+        val used = (data.alarms.mapNotNull { it.soundUri } +
+            listOfNotNull(data.settings.timerSound.uri, data.settings.swSound.uri, data.settings.alarmTemplate?.soundUri)).toSet()
         dir(ctx).listFiles()?.forEach { if (it.path !in used) it.delete() }
     }
 

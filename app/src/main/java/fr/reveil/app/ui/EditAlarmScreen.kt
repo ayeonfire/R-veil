@@ -113,6 +113,7 @@ fun EditAlarmScreen(
     initial: Alarm, data: AppData, isNew: Boolean,
     onSave: (Alarm) -> Unit, onDelete: (Int) -> Unit, onBack: () -> Unit, onPreview: (Alarm) -> Unit,
     onDuplicate: (Alarm) -> Unit,
+    onMakeTemplate: (Alarm) -> Unit,
 ) {
     var a by rememberSaveable(initial.id, stateSaver = AlarmSaver) { mutableStateOf(initial) }
     var showTime by remember { mutableStateOf(false) }
@@ -202,6 +203,11 @@ fun EditAlarmScreen(
             Section("Exceptions", if (a.skipHolidays) "Jours fériés exclus" else "Sonne aussi les jours fériés", icon = Icons.Default.Info) {
                 ExceptionsEditor(a, data) { a = it }
             }
+            val ctx = LocalContext.current
+            OutlinedButton(shape = ButtonShape, modifier = Modifier.fillMaxWidth(), onClick = {
+                onMakeTemplate(eff)
+                Toast.makeText(ctx, "Les nouvelles alarmes reprendront ces réglages", Toast.LENGTH_SHORT).show()
+            }) { Text("Utiliser ces réglages pour les nouvelles alarmes") }
         }
     }
     if (showTime) TimeDialog(a.minuteOfDay, onDismiss = { showTime = false }) { a = a.copy(minuteOfDay = it) }

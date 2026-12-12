@@ -85,6 +85,7 @@ private fun App(vm: MainViewModel, data: AppData) {
                     onBack = { route = "list" },
                     onPreview = vm::preview,
                     onDuplicate = { route = "edit:${vm.duplicate(it)}" },
+                    onMakeTemplate = { vm.setAlarmTemplate(it) },
                 ) }
             }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })

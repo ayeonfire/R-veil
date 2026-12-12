@@ -26,6 +26,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,6 +88,7 @@ fun ColorPickerBlock(
             Swatch(parseAccent(hex), current.isNotBlank() && hex.equals(current, true)) { onPick(hex) }
         }
     }
+    HexField(current) { onPick(it) }
     if (saved.any { it.equals(current, true) }) TextButton(onClick = { onDeleteSaved(current) }) { Text("Supprimer cette couleur enregistrée") }
     TextButton(onClick = { creating = !creating }) { Text(if (creating) "Masquer le créateur de couleur" else "Créer une couleur…") }
     if (creating) {
@@ -108,6 +113,31 @@ fun ColorPickerBlock(
             OutlinedButton(shape = ButtonShape, onClick = { onSave(mineHex) }) { Text("Enregistrer cette couleur") }
         }
     }
+}
+
+/** « #RRGGBB » ou « RRGGBB » -> « #RRGGBB » en majuscules ; null si invalide. Fonction pure (testée). */
+fun normalizeHex(input: String): String? {
+    val h = input.trim().removePrefix("#")
+    return if (h.length == 6 && h.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) "#" + h.uppercase() else null
+}
+
+/** Saisie directe d'un code couleur : appliqué dès qu'il est complet et valide. */
+@Composable
+private fun HexField(current: String, onValid: (String) -> Unit) {
+    var text by remember(current) { mutableStateOf(current) }
+    val valid = normalizeHex(text)
+    OutlinedTextField(
+        value = text,
+        onValueChange = { v -> text = v.take(7); normalizeHex(text)?.let { if (!it.equals(current, true)) onValid(it) } },
+        label = { Text("Code hexadécimal") },
+        placeholder = { Text("#4A919E") },
+        isError = text.isNotBlank() && valid == null,
+        supportingText = { if (text.isNotBlank() && valid == null) Text("6 chiffres ou lettres A à F, ex. #4A919E") },
+        leadingIcon = { Box(Modifier.size(24.dp).clip(SquircleShape(6.dp)).background(parseAccent(valid ?: current))) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 /** Fonds de l'écran de réveil : vignettes cliquables, couleur perso, aperçu plein écran. */
@@ -149,10 +179,11 @@ fun RingThemePicker(s: AppSettings, vm: MainViewModel) {
 @Composable
 private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, onClose: () -> Unit) {
     var t by remember { mutableStateOf(s.ringTheme) }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize()) {
             RingBackdrop(t, accent, 0.25f, Modifier.fillMaxSize(), s.ringColorHex)
-            Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Les boutons passaient sous la barre de navigation : on réserve la place des barres système.
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Spacer(Modifier.weight(1f))
                 Text("07:30", color = Color.White, fontSize = 110.sp, fontWeight = FontWeight.ExtraLight)
                 Text("Lundi 12 janvier", color = Color(0xFFBED3C3), fontSize = 20.sp)
