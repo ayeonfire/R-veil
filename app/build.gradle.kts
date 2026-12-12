@@ -6,7 +6,7 @@ plugins {
 }
 
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
-val appVersion = "1.13.$runNumber"
+val appVersion = "1.14.$runNumber"
 
 // Fichier produit : Horloge-<version>-debug.apk
 base { archivesName.set("Horloge-$appVersion") }

@@ -178,7 +178,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun deleteProfile(id: Int) = commit { d -> d.copy(profiles = d.profiles.filterNot { it.id == id }) }
 
     // ----- Diagnostic -----
-    fun scheduleTestIn(seconds: Int) = AlarmScheduler.scheduleTest(ctx, seconds)
+    /** Tests du Diagnostic : réglages d'origine. */
+    fun scheduleTestIn(seconds: Int) {
+        updateSettings { it.copy(testAlarm = null) }
+        AlarmScheduler.scheduleTest(ctx, seconds)
+    }
+
+    /** Test depuis une alarme : ses réglages en cours (même non enregistrés), par le vrai chemin, dans 1 minute. */
+    fun testAlarmIn1Min(a: Alarm) {
+        updateSettings { it.copy(testAlarm = a.copy(id = AlarmScheduler.TEST_ID)) }
+        AlarmScheduler.scheduleTest(ctx, 60)
+    }
     fun rescheduleNow() = AlarmScheduler.rescheduleAll(ctx)
 
     /** Relit l'agenda en arrière-plan puis reprogramme. */
@@ -224,7 +234,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AlarmService.start(ctx, a.id, 0, preview = true)
     }
 
-    fun scheduleTest() = AlarmScheduler.scheduleTest(ctx, 60)
 
     fun exportTo(uri: Uri): String = runCatching {
         val out = ctx.contentResolver.openOutputStream(uri, "wt") ?: error("Destination inaccessible")

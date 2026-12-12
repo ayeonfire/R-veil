@@ -126,6 +126,12 @@ data class AppSettings(
     val region: HolidayRegion = HolidayRegion.METROPOLE,
     /** 0 = jamais. */
     val autoStopMinutes: Int = 10,
+    /** Alarme de secours : sans arrêt après ce délai, volume Alarme au maximum et sonnerie du téléphone (0 = jamais). */
+    val escalateMinutes: Int = 3,
+    /** Lever de soleil : l'écran s'éclaircit pendant ces minutes avant le réveil (0 = désactivé). */
+    val sunriseMinutes: Int = 0,
+    /** Réglages utilisés par le prochain test « sonner dans 1 min » lancé depuis une alarme (null = réglages d'origine). */
+    val testAlarm: Alarm? = null,
     val showNextAlarmNotification: Boolean = false,
     val calendarSyncEnabled: Boolean = false,
     /** Mode par identifiant d'agenda Android (absent = ignoré). */
@@ -186,6 +192,10 @@ data class Profile(val id: Int, val name: String, val alarmIds: List<Int> = empt
 @Serializable
 data class LogEntry(val at: Long, val text: String)
 
+/** Un réveil arrêté : jour, heure réelle d'arrêt (epoch ms) et nombre de relances avant l'arrêt. */
+@Serializable
+data class RingStat(val day: String, val alarmId: Int, val stoppedAt: Long, val snoozes: Int)
+
 @Serializable
 data class CalendarSkip(val date: String, val title: String)
 
@@ -207,6 +217,8 @@ data class AppData(
     val timers: List<TimerItem> = emptyList(),
     val stopwatch: Stopwatch = Stopwatch(),
     val profiles: List<Profile> = emptyList(),
+    /** Statistiques de réveil (60 derniers arrêts). */
+    val ringStats: List<RingStat> = emptyList(),
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

@@ -17,6 +17,8 @@ object Notifications {
     const val ID_BEDTIME = 1003
     const val CH_STOPWATCH = "stopwatch"
     const val ID_STOPWATCH = 1004
+    const val CH_SUNRISE = "sunrise"
+    const val ID_SUNRISE = 1005
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -43,7 +45,12 @@ object Notifications {
             description = "Chronomètre en cours, avec boutons Pause et Tour"
             setShowBadge(false)
         }
-        nm.createNotificationChannels(listOf(ring, next, bed, next2, sw))
+        val sunrise = NotificationChannel(CH_SUNRISE, "Lever de soleil", NotificationManager.IMPORTANCE_HIGH).apply {
+            description = "Écran qui s'éclaircit avant le réveil (sans son)"
+            setSound(null, null); enableVibration(false); setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+        nm.createNotificationChannels(listOf(ring, next, bed, next2, sw, sunrise))
     }
 
     fun canPost(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled()

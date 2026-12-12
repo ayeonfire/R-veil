@@ -31,6 +31,13 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 29 | Playlist en mode avion | M : la sonnerie du téléphone doit reprendre ~6 s après l'arrêt de la musique |
 | 30 | Playlist avec « Ne pas déranger » | M : la sonnerie du téléphone reste active |
 | 31 | Volume Médias à 0 avant la playlist | M : la musique doit être audible puis le volume revenir à 0 après l'arrêt |
+| 32 | Modification groupée | A `onlyChangedSectionsAreCopiedAndTimeNeverMoves` + M |
+| 33 | Code hexadécimal | A `acceptsSixHexDigitsWithOrWithoutHash`, `rejectsWrongLengthOrLetters` |
+| 34 | Statistiques 7 jours | A `keepsSevenDaysAndAveragesStopTimeAndSnoozes` |
+| 35 | Alarme de secours | M : laisser sonner 3 min → volume maximum, sonnerie du téléphone |
+| 36 | Lever de soleil (5 min) | M : écran verrouillé, l'écran s'allume 5 min avant et s'éclaircit ; le réveil sonne ensuite normalement |
+| 37 | Tuile « Prochain réveil » | M : ajouter la tuile, vérifier l'heure, toucher → confirmation → ignorer |
+| 38 | Test depuis une alarme | M : « Tester : sonner dans 1 minute » avec la playlist |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

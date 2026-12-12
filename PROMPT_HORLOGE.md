@@ -137,6 +137,14 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - **Aperçu plein écran** : la fenêtre d'un `Dialog` Compose ne reçoit pas les marges des barres système (même avec `decorFitsSystemWindows = false`) ; les lire dans l'activité (`WindowInsets.systemBars.asPaddingValues()`) et les passer au dialogue.
 - **« 100 % local »** signifie : l'alarme doit sonner sans réseau. Le cloud est permis s'il passe par une autre application.
 
+### Ajouts 1.14
+- **Test par alarme** : bouton « Tester : sonner dans 1 minute » dans chaque alarme ; ses réglages en cours (même non enregistrés) sont copiés dans `settings.testAlarm` et utilisés par l'identifiant de test (`TEST_ID`) par le vrai chemin `setAlarmClock`. Les tests du Diagnostic remettent `testAlarm` à null (réglages d'origine). Le groupe « Tester » des Paramètres est supprimé.
+- **Alarme de secours** (`escalateMinutes`, 3 par défaut, 0 = jamais) : sans arrêt ni relance après le délai, volume Alarme au maximum (restauré à l'arrêt), playlist coupée, sonnerie du téléphone, vibration forte. Pas de SMS à un proche : la permission SMS déclenche l'avertissement Play Protect (§9).
+- **Tuile de réglages rapides** `NextAlarmTile` : sous-titre = prochain réveil ; toucher = « Ignorer ? » avec confirmation (`showDialog`, `unlockAndRun` si verrouillé).
+- **Statistiques** : `RingStat(jour, alarme, heure d'arrêt, relances)` enregistré à chaque arrêt d'une vraie alarme (60 derniers) ; Paramètres › Statistiques de réveil (7 jours) : lever moyen, relances (`domain/SleepStats.kt`, testé).
+- **Lever de soleil** (option `sunriseMinutes`, 0 = désactivé) : déclencheur séparé (`setExactAndAllowWhileIdle`, code distinct) X min avant le prochain réveil (jamais avant une relance) → notification plein écran silencieuse (canal `sunrise`) → `SunriseActivity` : luminosité de la fenêtre 1 % → 100 %, fond noir → braise → crème ; se ferme au toucher, dès que le réveil sonne, ou 1 min après l'heure. Indépendant de la chaîne d'alarme.
+- **OneDrive** n'apparaît pas dans la liste « créer un fichier » sur le Realme : sauvegarde cloud automatique = Google Drive ; OneDrive = « Envoyer vers… » (manuel).
+
 ### Sauvegarde dans le cloud (retenu en 1.13)
 - Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».
 

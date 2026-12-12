@@ -87,6 +87,7 @@ private fun App(vm: MainViewModel, data: AppData) {
                     onPreview = vm::preview,
                     onDuplicate = { route = "edit:${vm.duplicate(it)}" },
                     onMakeTemplate = { vm.setAlarmTemplate(it) },
+                    onTest = { vm.testAlarmIn1Min(it) },
                 ) }
             }
             r.startsWith("bulk:") -> {

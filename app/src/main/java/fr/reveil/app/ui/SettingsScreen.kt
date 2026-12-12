@@ -2,6 +2,7 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.domain.SleepStats
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
 import android.os.Build
@@ -129,6 +130,12 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
             }
             Group("Sonnerie") {
                 LabeledSlider("Arrêt automatique après (0 = jamais)", s.autoStopMinutes, 0..30, " min") { m -> vm.updateSettings { it.copy(autoStopMinutes = m) } }
+                LabeledSlider("Alarme de secours après (0 = jamais)", s.escalateMinutes, 0..15, " min") { m -> vm.updateSettings { it.copy(escalateMinutes = m) } }
+                Text("Sans arrêt ni relance après ce délai : volume Alarme au maximum, sonnerie du téléphone (la playlist est coupée) et vibration forte.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                LabeledSlider("Lever de soleil avant le réveil (0 = désactivé)", s.sunriseMinutes, 0..30, " min") { m -> vm.updateSettings { it.copy(sunriseMinutes = m) } }
+                Text("L'écran s'allume au plus faible puis s'éclaircit en couleurs chaudes jusqu'à l'heure du réveil, sans son. Touchez-le pour le fermer.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,
                     subtitle = "Visible aussi écran verrouillé, avec compte à rebours système") { v -> vm.updateSettings { it.copy(showNextAlarm24h = v) } }
                 LabeledSlider("Bouton « Ignorer » si le réveil est dans moins de (0 = jamais)", s.skipWindowMinutes, 0..60, " min") { m -> vm.updateSettings { it.copy(skipWindowMinutes = m) } }
@@ -152,12 +159,6 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Group("Tester") {
-                Button(shape = ButtonShape, onClick = {
-                    vm.scheduleTest()
-                    message = "Un réveil de test sonnera dans 1 minute. Verrouillez le téléphone et patientez."
-                }) { Text("Faire sonner dans 1 minute") }
-            }
             BackupGroup(vm) { message = it }
             Group("Sauvegarde manuelle") {
                 OutlinedButton(shape = ButtonShape, onClick = { exporter.launch("horloge-config.json") }) { Text("Exporter la configuration (Drive, stockage…)") }
@@ -176,6 +177,7 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                 Text("« Envoyer vers… » ouvre la liste de partage Android : choisissez OneDrive (ou tout autre service installé). L'export contient alarmes, congés, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
                     style = MaterialTheme.typography.bodySmall)
             }
+            StatsGroup(data)
             Group("Diagnostic et nouveautés") {
                 Button(shape = ButtonShape, onClick = onDiagnostic) { Text("Diagnostic du réveil") }
                 OutlinedButton(shape = ButtonShape, onClick = { showChangelog = true }) { Text("Journal des modifications") }
@@ -434,5 +436,32 @@ private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
                 "mais pas les fichiers audio ; ouvrez alors l'application une fois.",
             style = MaterialTheme.typography.bodySmall,
         )
+    }
+}
+
+/** Statistiques de réveil des 7 derniers jours : heure réelle d'arrêt et relances. */
+@Composable
+private fun StatsGroup(data: AppData) {
+    val zone = java.time.ZoneId.systemDefault()
+    val week = remember(data.ringStats) { SleepStats.lastDays(data.ringStats, java.time.LocalDate.now()) }
+    Group("Statistiques de réveil (7 jours)") {
+        if (week.isEmpty()) {
+            Text("Aucun réveil arrêté ces 7 derniers jours.", style = MaterialTheme.typography.bodyMedium)
+            return@Group
+        }
+        val sum = SleepStats.summary(week, zone)
+        Text(
+            "Lever moyen ${sum.avgStopMinute?.let { Format.minutes(it) } ?: "—"} · " +
+                "%.1f relance(s) par réveil · %d relance(s) au total".format(sum.avgSnoozes, sum.totalSnoozes),
+            style = MaterialTheme.typography.bodyMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        )
+        week.forEach { st ->
+            val name = data.alarms.firstOrNull { it.id == st.alarmId }?.label?.ifBlank { null } ?: "Alarme"
+            Text(
+                "${Format.dayLabel(java.time.LocalDate.parse(st.day))} : arrêtée à ${Format.minutes(SleepStats.stopMinute(st, zone))}" +
+                    " · ${st.snoozes} relance(s) · $name",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
     }
 }

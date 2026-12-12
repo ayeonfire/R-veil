@@ -4,6 +4,13 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.14", "12 déc. 2026", listOf(
+            "« Tester : sonner dans 1 minute » dans chaque alarme, avec ses réglages en cours (son, playlist, volume, vibration…).",
+            "Alarme de secours : sans arrêt après 3 min (réglable), volume Alarme au maximum, sonnerie du téléphone et vibration forte.",
+            "Tuile de réglages rapides « Prochain réveil » : l'heure d'un coup d'œil, toucher pour ignorer (avec confirmation).",
+            "Statistiques de réveil sur 7 jours : heure réelle d'arrêt et relances.",
+            "Option « Lever de soleil » : l'écran s'éclaircit en couleurs chaudes avant le réveil.",
+        )),
         Entry("1.13", "12 déc. 2026", listOf(
             "Sélection multiple › « Modifier les réglages… » : sonnerie, volume progressif, relance, vibration et exceptions changés en une fois (seules les sections modifiées sont appliquées).",
             "Sauvegarde automatique dans le cloud : un fichier dans Google Drive ou OneDrive, mis à jour à chaque modification.",

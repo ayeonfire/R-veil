@@ -115,6 +115,7 @@ fun EditAlarmScreen(
     onSave: (Alarm) -> Unit, onDelete: (Int) -> Unit, onBack: () -> Unit, onPreview: (Alarm) -> Unit,
     onDuplicate: (Alarm) -> Unit,
     onMakeTemplate: (Alarm) -> Unit,
+    onTest: (Alarm) -> Unit,
 ) {
     var a by rememberSaveable(initial.id, stateSaver = AlarmSaver) { mutableStateOf(initial) }
     var showTime by remember { mutableStateOf(false) }
@@ -205,6 +206,10 @@ fun EditAlarmScreen(
                 ExceptionsEditor(a, data) { a = it }
             }
             val ctx = LocalContext.current
+            FilledTonalButton(shape = ButtonShape, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                onTest(eff.copy(enabled = true))
+                Toast.makeText(ctx, "Test dans 1 minute avec ces réglages : verrouillez le téléphone et patientez", Toast.LENGTH_LONG).show()
+            }) { Text("Tester : sonner dans 1 minute") }
             OutlinedButton(shape = ButtonShape, modifier = Modifier.fillMaxWidth(), onClick = {
                 onMakeTemplate(eff)
                 Toast.makeText(ctx, "Les nouvelles alarmes reprendront ces réglages", Toast.LENGTH_SHORT).show()

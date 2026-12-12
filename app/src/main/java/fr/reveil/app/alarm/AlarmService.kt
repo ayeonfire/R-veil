@@ -1,5 +1,6 @@
 package fr.reveil.app.alarm
 
+import fr.reveil.app.model.RingStat
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -98,6 +99,7 @@ class AlarmService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var restoreAlarmVolume: Int? = null
     private var musicTakeover = false
+    private var escalated = false
     private var music: MusicPlayback? = null
     private var musicSilentSince = 0L
     private var restoreMusicVolume: Int? = null
@@ -154,6 +156,7 @@ class AlarmService : Service() {
                 id = id, label = labelOf(null, id), snoozeEnabled = false, volumeStart = 90, volumeEnd = 100, rampSeconds = 0,
                 sound = cfg.swSound.source, soundUri = cfg.swSound.uri,
             )
+            id == AlarmScheduler.TEST_ID && cfg.testAlarm != null -> cfg.testAlarm.copy(id = id)
             else -> Alarm(id = id, label = labelOf(null, id))
         }
         snoozeCount = count
@@ -180,6 +183,7 @@ class AlarmService : Service() {
         if (musicOn) startMusic()
         handler.post(tick)
         scheduleAutoStop()
+        scheduleEscalation()
         if (id == AlarmScheduler.SW_RING_ID) handler.postDelayed({ dismiss() }, 8_000)
         if (preview) runCatching {
             startActivity(Intent(this, AlarmActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -193,7 +197,11 @@ class AlarmService : Service() {
             val l = reveil.store.data.value.timers.firstOrNull { it.id == tid }?.label.orEmpty()
             return if (l.isBlank()) "Minuteur terminé" else "Minuteur : $l"
         }
-        return a?.label?.takeIf { it.isNotBlank() } ?: if (id == AlarmScheduler.TEST_ID) "Test du réveil" else "Réveil"
+        if (id == AlarmScheduler.TEST_ID) {
+            val t = reveil.store.data.value.settings.testAlarm?.label?.ifBlank { null }
+            return if (t != null) "Test : $t" else "Test du réveil"
+        }
+        return a?.label?.takeIf { it.isNotBlank() } ?: "Réveil"
     }
 
     private fun startForegroundCompat() {
@@ -333,7 +341,7 @@ class AlarmService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             if (state.value == null) return
-            val level = VolumeRamp.level(alarm, SystemClock.elapsedRealtime() - startedAt)
+            val level = if (escalated) 1f else VolumeRamp.level(alarm, SystemClock.elapsedRealtime() - startedAt)
             player?.let { p ->
                 val g = VolumeRamp.playerGain(level)
                 runCatching {
@@ -359,6 +367,7 @@ class AlarmService : Service() {
     }
 
     private fun checkMusic(elapsed: Long, level: Float) {
+        if (escalated) return
         val m = music ?: return
         val am = getSystemService(AudioManager::class.java)
         val playing = am.isMusicActive
@@ -426,6 +435,39 @@ class AlarmService : Service() {
         if (!preview && SnoozePolicy.canSnooze(alarm, snoozeCount)) snooze() else dismiss()
     }
 
+    /**
+     * Alarme de secours : personne n'a arrêté ni relancé après le délai réglé →
+     * volume Alarme au maximum, sonnerie du téléphone (la playlist est coupée), vibration forte.
+     */
+    private val escalate = Runnable {
+        if (state.value == null || escalated) return@Runnable
+        escalated = true
+        EventLog.add(this, "Alarme de secours : pas d'arrêt après ${reveil.store.data.value.settings.escalateMinutes} min, volume au maximum")
+        val am = getSystemService(AudioManager::class.java)
+        runCatching {
+            if (restoreAlarmVolume == null) restoreAlarmVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+            am.setStreamVolume(AudioManager.STREAM_ALARM, am.getStreamMaxVolume(AudioManager.STREAM_ALARM), 0)
+        }
+        if (musicTakeover) {
+            music?.pause()
+            musicTakeover = false
+        }
+        if (player == null) {
+            candidateIndex = 0
+            playCurrentCandidate()
+        }
+        vibrationStep = -1
+        vibrationOnlyFallback = vibrationOnlyFallback || alarm.vibration == VibrationMode.OFF
+        updateVibration(1f)
+    }
+
+    private fun scheduleEscalation() {
+        val minutes = reveil.store.data.value.settings.escalateMinutes
+        if (minutes > 0 && !preview && state.value?.isSignal != true && !AlarmScheduler.isTimerRing(alarm.id)) {
+            handler.postDelayed(escalate, minutes * 60_000L)
+        }
+    }
+
     private fun scheduleAutoStop() {
         val minutes = reveil.store.data.value.settings.autoStopMinutes
         if (minutes > 0 && SnoozePolicy.autoStopAllowed(alarm, snoozeCount)) {
@@ -436,6 +478,11 @@ class AlarmService : Service() {
     private fun dismiss() {
         if (state.value == null) { stopSelf(); return }
         EventLog.add(this, "Arrêtée : ${labelOf(null, alarm.id).takeIf { alarm.label.isBlank() } ?: alarm.label}")
+        if (!preview && alarm.id > 0) runCatching {
+            // Statistiques : heure réelle d'arrêt et relances (vraies alarmes seulement).
+            val stat = RingStat(java.time.LocalDate.now().toString(), alarm.id, System.currentTimeMillis(), snoozeCount)
+            reveil.store.update { d -> d.copy(ringStats = (listOf(stat) + d.ringStats).take(60)) }
+        }
         if (!preview) {
             (listOf(alarm.id) + otherIds).forEach { AlarmScheduler.clearSnooze(this, it) }
             AlarmScheduler.rescheduleAll(this)
@@ -473,6 +520,7 @@ class AlarmService : Service() {
         otherIds.clear()
         vibrationStep = -1
         vibrationOnlyFallback = false
+        escalated = false
         clipActive = false
         state.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)

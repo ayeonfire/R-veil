@@ -16,6 +16,10 @@ import java.time.ZoneId
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val store = context.reveil.store
+        if (intent.action == AlarmScheduler.ACTION_SUNRISE) {
+            runCatching { SunriseActivity.notify(context, intent.getLongExtra(AlarmScheduler.EXTRA_OCCURRENCE, 0L)) }
+            return
+        }
         if (intent.action == AlarmScheduler.ACTION_REFRESH) { AlarmScheduler.rescheduleAll(context); return } // met à jour la notification et programme le prochain rafraîchissement
         if (intent.action == AlarmScheduler.ACTION_SKIP_NEXT) {
             val skipId = intent.getIntExtra(AlarmScheduler.EXTRA_ID, Int.MIN_VALUE)

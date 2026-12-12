@@ -22,6 +22,8 @@ object AlarmScheduler {
     const val ACTION_TIMER = "fr.reveil.app.TIMER"
     const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
     const val ACTION_SKIP_NEXT = "fr.reveil.app.SKIP_NEXT"
+    const val ACTION_SUNRISE = "fr.reveil.app.SUNRISE"
+    private const val SUNRISE_CODE = 7_000_000
     const val EXTRA_SKIP_SNOOZE = "skipSnooze"
     const val ACTION_SW_SIGNAL = "fr.reveil.app.SW_SIGNAL"
     const val SW_RING_ID = -900
@@ -147,6 +149,7 @@ object AlarmScheduler {
         rescheduleStopwatch(ctx, data, nowMs)
         runCatching { BedtimeScheduler.schedule(ctx, data, now) }
         scheduleRefresh(ctx, data, now)
+        runCatching { scheduleSunrise(ctx, data, now) }
         runCatching { StopwatchNotifier.refresh(ctx, data) }
         NextAlarmDisplay.refresh(ctx, data)
     }
@@ -184,6 +187,18 @@ object AlarmScheduler {
         val at = listOfNotNull(nextAt?.minus(24 * 3600_000L), if (win > 0) nextAt?.minus(win) else null).filter { it > nowMs }.minOrNull()
         if (at == null) { cancelGeneric(ctx, ACTION_REFRESH, REFRESH_CODE); return }
         generic(ctx, ACTION_REFRESH, REFRESH_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setBackup(ctx, at + 1_000, it) }
+    }
+
+    /** Lever de soleil : déclencheur séparé, X min avant le prochain réveil (jamais avant une relance). */
+    private fun scheduleSunrise(ctx: Context, data: AppData, now: ZonedDateTime) {
+        val minutes = data.settings.sunriseMinutes
+        val at = NextOccurrence.nextOverall(data, now)?.takeIf { !it.snoozed }?.at?.toInstant()?.toEpochMilli()
+        val start = at?.minus(minutes * 60_000L)
+        if (minutes <= 0 || at == null || start == null || start <= now.toInstant().toEpochMilli()) {
+            cancelGeneric(ctx, ACTION_SUNRISE, SUNRISE_CODE); return
+        }
+        generic(ctx, ACTION_SUNRISE, SUNRISE_CODE, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_OCCURRENCE, at) }
+            ?.let { setBackup(ctx, start, it) }
     }
 
     fun snooze(ctx: Context, alarmId: Int, newCount: Int, minutes: Int) {
