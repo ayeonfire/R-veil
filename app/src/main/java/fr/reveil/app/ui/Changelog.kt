@@ -4,6 +4,12 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.11", "12 déc. 2026", listOf(
+            "Playlist : option « Lecture aléatoire » (commence par un titre tiré au hasard).",
+            "La playlist démarre toujours dès la sonnerie : l'option « après l'arrêt » est supprimée.",
+            "L'écran de l'alarme indique quelle application lira la playlist, ou prévient si aucune n'est installée.",
+            "Sécurité : nouvelle clé de signature, gardée dans les secrets GitHub (réinstallation unique nécessaire).",
+        )),
         Entry("1.10", "12 déc. 2026", listOf(
             "Playlist dès la sonnerie : plus de carillon avant la musique. Le téléphone vibre et laisse 8 s à la playlist ; sans musique, la sonnerie démarre.",
             "En « Ne pas déranger », la sonnerie démarre tout de suite comme avant.",

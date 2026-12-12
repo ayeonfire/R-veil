@@ -50,8 +50,6 @@ class AlarmService : Service() {
         val label: String,
         val canSnooze: Boolean,
         val snoozeMinutes: Int,
-        val musicUrl: String?,
-        val musicAtRing: Boolean = false,
         val isSignal: Boolean = false,
         val snoozesLeft: Int = 0,
         val isTimer: Boolean = false,
@@ -165,8 +163,6 @@ class AlarmService : Service() {
             label = labelOf(stored, id),
             canSnooze = SnoozePolicy.canSnooze(alarm, count),
             snoozeMinutes = alarm.snoozeMinutes,
-            musicUrl = if (musicOn) alarm.musicAppUrl else null,
-            musicAtRing = musicOn && alarm.musicAtRing,
             isSignal = id == AlarmScheduler.SW_RING_ID,
             snoozesLeft = (alarm.snoozeMax - count).coerceAtLeast(0),
             isTimer = AlarmScheduler.isTimerRing(id),
@@ -181,7 +177,7 @@ class AlarmService : Service() {
             vibrationOnlyFallback = true
         }
         updateVibration(VolumeRamp.level(alarm, 0))
-        if (musicOn && alarm.musicAtRing) startMusic()
+        if (musicOn) startMusic()
         handler.post(tick)
         scheduleAutoStop()
         if (id == AlarmScheduler.SW_RING_ID) handler.postDelayed({ dismiss() }, 8_000)
@@ -246,7 +242,7 @@ class AlarmService : Service() {
         requestFocus()
         candidates = buildCandidates()
         candidateIndex = 0
-        if (musicOn && alarm.musicAtRing && dndOff()) handler.postDelayed(ringIfNoMusic, MUSIC_GRACE_MS)
+        if (musicOn && dndOff()) handler.postDelayed(ringIfNoMusic, MUSIC_GRACE_MS)
         else playCurrentCandidate()
     }
 
@@ -359,7 +355,7 @@ class AlarmService : Service() {
         // Libère le focus audio : sinon l'application musicale peut se voir refuser la lecture.
         focusRequest?.let { runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) } }
         focusRequest = null
-        music = MusicPlayback(this, url) { EventLog.add(this, "Playlist : $it") }.also { it.start() }
+        music = MusicPlayback(this, url, alarm.musicShuffle) { EventLog.add(this, "Playlist : $it") }.also { it.start() }
     }
 
     private fun checkMusic(elapsed: Long, level: Float) {
@@ -373,6 +369,7 @@ class AlarmService : Service() {
                 releasePlayer()
                 runCatching { vibrator?.cancel() }
                 EventLog.add(this, "Playlist : la musique a pris le relais de la sonnerie (${m.describe()})")
+                m.shuffleNow()
             } else if (elapsed > 8_000 && elapsed - lastPlayTry > 5_000 && playTries < 4 && !m.busy) {
                 lastPlayTry = elapsed
                 playTries++

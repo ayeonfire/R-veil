@@ -6,10 +6,15 @@ plugins {
 }
 
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
-val appVersion = "1.10.$runNumber"
+val appVersion = "1.11.$runNumber"
 
 // Fichier produit : Horloge-<version>-debug.apk
 base { archivesName.set("Horloge-$appVersion") }
+
+// Clé de signature : jamais dans le dépôt (public). La CI la reconstitue depuis les secrets GitHub
+// SIGNING_KEYSTORE_B64 et SIGNING_PASSWORD (voir README). Sans elle : clé de test, APK non installable par-dessus.
+val signingFile = file("signing.jks")
+val signingPassword = System.getenv("SIGNING_PASSWORD")
 
 android {
     namespace = "fr.reveil.app"
@@ -18,10 +23,10 @@ android {
     signingConfigs {
         // Clé FIXE (indispensable pour pouvoir mettre à jour l'appli sans la désinstaller).
         create("fixed") {
-            storeFile = file("reveil.jks")
-            storePassword = "reveil-perso"
-            keyAlias = "reveil"
-            keyPassword = "reveil-perso"
+            storeFile = signingFile
+            storePassword = signingPassword
+            keyAlias = "horloge"
+            keyPassword = signingPassword
         }
     }
 
@@ -34,10 +39,10 @@ android {
     }
 
     buildTypes {
-        debug { signingConfig = signingConfigs.getByName("fixed") }
+        debug { if (signingFile.exists()) signingConfig = signingConfigs.getByName("fixed") }
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("fixed")
+            if (signingFile.exists()) signingConfig = signingConfigs.getByName("fixed")
         }
     }
     compileOptions {

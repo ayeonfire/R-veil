@@ -10,7 +10,7 @@
 | Sources : sonnerie système, carillon intégré, fichier local (copié) | Implémenté |
 | Extrait début/fin, boucle, préécoute | Implémenté |
 | OneDrive | **Partiel** : via le sélecteur de fichiers Android (copie locale). Pas de Microsoft Graph. |
-| YouTube Music ReVanced | **Partiel** : comme sonnerie, connexion directe au lecteur (`MediaBrowser`, API publique Android) puis lien et touche « Lecture » en repli ; la sonnerie du téléphone joue jusqu'à ce que la musique sorte vraiment et reprend si elle s'arrête. Le succès dépend de l'application musicale (non garanti, à vérifier avec « Tester comme au réveil »). Ouverture après l'arrêt toujours disponible. |
+| YouTube Music ReVanced | **Partiel** : comme sonnerie, connexion directe au lecteur (`MediaBrowser`, API publique Android) puis lien et touche « Lecture » en repli ; la sonnerie du téléphone joue jusqu'à ce que la musique sorte vraiment et reprend si elle s'arrête. Le succès dépend de l'application musicale (non garanti, à vérifier avec « Tester comme au réveil »). La playlist démarre toujours dès la sonnerie (8 s de délai sous vibration avant la sonnerie de secours) ; lecture aléatoire en option. |
 | Volume progressif (linéaire, douce, accélérée, personnalisée) + aperçu courbe + test | Implémenté |
 | Snooze (durée, nombre, comportement après la dernière) | Implémenté ; B = « sonne jusqu'à l'arrêt », A = arrêt auto après le délai réglé |
 | Vibration : off / on / suit le volume, 4 motifs | Implémenté. « Synchronisée » = intensité suivant le volume, pas le rythme musical |

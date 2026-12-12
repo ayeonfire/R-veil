@@ -365,7 +365,7 @@ private fun SoundEditor(a: Alarm, onChange: (Alarm) -> Unit) {
             SoundSource.FILE -> filePicker.launch(arrayOf("audio/*"))
             SoundSource.BUNDLED -> onChange(a.copy(sound = SoundSource.BUNDLED, soundUri = null, soundName = "Carillon intégré", clipStartMs = 0, clipEndMs = 0))
             SoundSource.PLAYLIST -> if (a.sound != SoundSource.PLAYLIST) {
-                onChange(a.copy(sound = SoundSource.PLAYLIST, soundUri = null, soundName = "Playlist YouTube Music", clipStartMs = 0, clipEndMs = 0, musicAtRing = true))
+                onChange(a.copy(sound = SoundSource.PLAYLIST, soundUri = null, soundName = "Playlist YouTube Music", clipStartMs = 0, clipEndMs = 0))
             }
         }
     }
@@ -397,18 +397,24 @@ private fun PlaylistEditor(a: Alarm, onChange: (Alarm) -> Unit) {
         placeholder = { Text("https://music.youtube.com/watch?v=…&list=…") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
+    ToggleRow("Lecture aléatoire", a.musicShuffle, subtitle = "Commence par un titre tiré au hasard dans la playlist") {
+        onChange(a.copy(musicShuffle = it))
+    }
     if (!a.musicAppUrl.isNullOrBlank()) OutlinedButton(shape = ButtonShape, onClick = {
-        MusicLauncher.testSequence(ctx, a.musicAppUrl.trim()) { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
+        MusicLauncher.testSequence(ctx, a.musicAppUrl.trim(), a.musicShuffle) { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
     }) { Text("Tester comme au réveil (16 s)") }
-    ToggleRow(
-        "Lancer la playlist dès la sonnerie", a.musicAtRing,
-        subtitle = if (a.musicAtRing) "Le téléphone vibre et laisse 8 s à la playlist ; sans musique, la sonnerie du téléphone démarre, et elle reprend si la musique s'arrête."
-        else "Sinon la playlist s'ouvre après « Arrêter le réveil ».",
-    ) { onChange(a.copy(musicAtRing = it)) }
+    val pkg = remember { MusicLauncher.pickPackage(ctx) }
     Text(
-        "Fonctionne écran verrouillé si YouTube Music accepte la connexion directe (le test vous le dit) ; sinon la playlist " +
-            "ne démarre souvent qu'après déverrouillage. Le volume Médias suit la montée du volume. En « Ne pas déranger », " +
-            "la sonnerie du téléphone reste active. L'application utilisée se choisit dans Paramètres.",
+        if (pkg == null) "Aucune application YouTube Music détectée : la sonnerie du téléphone sonnera à la place. " +
+            "Choisissez l'application dans Paramètres › Application musicale."
+        else "Lue par ${MusicLauncher.labelOf(ctx, pkg) ?: pkg} (à changer dans Paramètres › Application musicale).",
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (pkg == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        "Le téléphone vibre et laisse 8 s à la playlist pour démarrer ; sans musique, la sonnerie du téléphone prend le relais, " +
+            "et elle reprend si la musique s'arrête. Le volume Médias suit la montée du volume. En « Ne pas déranger », " +
+            "la sonnerie du téléphone sonne directement.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

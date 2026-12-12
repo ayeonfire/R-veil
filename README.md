@@ -24,6 +24,12 @@ Alternative : Android Studio (Ladybug ou plus récent) → Open → dossier du p
 5. Premier test : Paramètres › **Faire sonner dans 1 minute**, verrouillez l'écran, attendez. Puis testez une vraie alarme
    à +2 minutes, et enfin après un redémarrage du téléphone.
 
+## Signature (secrets GitHub)
+La clé qui signe l'APK n'est pas dans le dépôt. Dans GitHub : **Settings › Secrets and variables › Actions ›
+New repository secret**, créez `SIGNING_PASSWORD` et `SIGNING_KEYSTORE_B64` (valeurs fournies à part, avec le fichier
+`horloge-signature.jks` à conserver en lieu sûr). Sans ces secrets, la compilation de `main` s'arrête avec un message clair.
+Perdre la clé = devoir désinstaller l'application pour installer la version suivante.
+
 ## Mettre à jour depuis le téléphone
 Chaque compilation réussie sur `main` publie `Horloge.apk` dans **Releases** sur GitHub. Dans l'application :
 Paramètres › **Version et mise à jour** › *Télécharger la dernière version* ; le navigateur télécharge l'APK,

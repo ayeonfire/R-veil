@@ -90,8 +90,8 @@ data class Alarm(
     val vibration: VibrationMode = VibrationMode.ON,
     val vibrationPattern: VibrationPattern = VibrationPattern.STANDARD,
     val musicAppUrl: String? = null,
-    /** true = ouvrir la playlist dès la sonnerie ; false = après l'arrêt. */
-    val musicAtRing: Boolean = false,
+    /** Playlist en lecture aléatoire (premier titre compris). */
+    val musicShuffle: Boolean = false,
     /** Respecter les jours sans réveil issus de l'agenda. */
     val followCalendar: Boolean = true,
     /** Compte pour le rappel du coucher. */

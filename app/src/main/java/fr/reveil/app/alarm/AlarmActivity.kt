@@ -1,12 +1,10 @@
 package fr.reveil.app.alarm
 
 import fr.reveil.app.ui.theme.SquircleShape
-import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -79,7 +77,6 @@ import java.time.format.DateTimeFormatter
 
 /** Écran de réveil plein écran, affiché par-dessus l'écran verrouillé. Volontairement sans animation. */
 class AlarmActivity : ComponentActivity() {
-    private val keepOpen = mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,14 +88,13 @@ class AlarmActivity : ComponentActivity() {
             ReveilTheme(forceDark = true, accentHex = reveil.store.data.value.settings.accentHex) {
               CompositionLocalProvider(LocalReduceMotion provides remember { reduceMotion() }) {
                 val st by AlarmService.state.collectAsStateWithLifecycle()
-                val waiting by keepOpen
-                LaunchedEffect(st, waiting) { if (st == null && !waiting) finish() }
+                LaunchedEffect(st) { if (st == null) finish() }
                 BackHandler { /* l'alarme doit être arrêtée explicitement */ }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     st?.let { s ->
                         RingScreen(
                             s, reveil.store.data.value.settings.ringTheme, reveil.store.data.value.settings.ringColorHex,
-                            onStop = { stop(s) },
+                            onStop = { stop() },
                             onSnooze = { AlarmService.send(this@AlarmActivity, AlarmService.ACTION_SNOOZE) },
                         )
                     }
@@ -108,30 +104,8 @@ class AlarmActivity : ComponentActivity() {
         }
     }
 
-    private fun stop(s: AlarmService.RingState) {
-        val url = s.musicUrl?.trim()
-        val openAfter = !s.musicAtRing && !url.isNullOrEmpty()
-        if (openAfter) keepOpen.value = true
+    private fun stop() {
         AlarmService.send(this, AlarmService.ACTION_DISMISS)
-        if (openAfter && url != null) openMusic(url)
-    }
-
-    /** Ouvre la playlist APRÈS l'arrêt, une fois le téléphone déverrouillé. Jamais utilisé comme sonnerie. */
-    private fun openMusic(url: String) {
-        val launch = {
-            if (!MusicLauncher.launch(this, url)) Toast.makeText(this, "Impossible d'ouvrir la playlist", Toast.LENGTH_LONG).show()
-            keepOpen.value = false
-        }
-        val km = getSystemService(KeyguardManager::class.java)
-        if (km.isKeyguardLocked) {
-            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
-                override fun onDismissSucceeded() { launch() }
-                override fun onDismissCancelled() { keepOpen.value = false }
-                override fun onDismissError() { keepOpen.value = false }
-            })
-        } else {
-            launch()
-        }
     }
 }
 

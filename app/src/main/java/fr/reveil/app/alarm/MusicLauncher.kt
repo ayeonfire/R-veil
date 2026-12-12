@@ -7,6 +7,7 @@ import android.media.session.MediaController
 import android.media.session.PlaybackState
 import android.media.MediaMetadata
 import android.service.media.MediaBrowserService
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
@@ -41,9 +42,11 @@ object MusicLauncher {
         runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
 
     fun pickPackage(ctx: Context): String? {
+        fun installed(p: String) = runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess
         val custom = ctx.reveil.store.data.value.settings.musicPackage.trim()
-        if (custom.isNotEmpty()) return custom
-        return KNOWN.firstOrNull { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
+        // Application choisie puis désinstallée : retour à la détection automatique.
+        if (custom.isNotEmpty() && installed(custom)) return custom
+        return KNOWN.firstOrNull { installed(it) }
     }
 
     /** page « playlist?list=ID » -> lien de lecture « watch?list=ID » (la page de playlist seule ne lance pas la lecture). */
@@ -67,13 +70,13 @@ object MusicLauncher {
         }.getOrNull()
 
     /** Test complet par le même chemin que la sonnerie : connexion directe, puis lien, puis Lecture. */
-    fun testSequence(ctx: Context, url: String, report: (String) -> Unit) {
-        val m = MusicPlayback(ctx, url, report)
+    fun testSequence(ctx: Context, url: String, shuffle: Boolean, report: (String) -> Unit) {
+        val m = MusicPlayback(ctx, url, shuffle, report)
         m.start()
         val h = Handler(Looper.getMainLooper())
         val am = ctx.getSystemService(AudioManager::class.java)
-        h.postDelayed({ if (!am.isMusicActive) m.nudge() }, 6_000)
-        h.postDelayed({ if (!am.isMusicActive) m.nudge() }, 11_000)
+        h.postDelayed({ if (am.isMusicActive) m.shuffleNow() else m.nudge() }, 6_000)
+        h.postDelayed({ if (am.isMusicActive) m.shuffleNow() else m.nudge() }, 11_000)
         h.postDelayed({
             report(
                 if (am.isMusicActive) "Lecture détectée : la playlist peut servir de sonnerie."
@@ -105,8 +108,6 @@ object MusicLauncher {
         else false to "Aucune application n'a pu ouvrir ce lien."
     }
 
-    fun launch(ctx: Context, url: String): Boolean = launchReport(ctx, url).first
-
     fun mediaKey(ctx: Context, keyCode: Int) {
         val am = ctx.getSystemService(AudioManager::class.java)
         runCatching {
@@ -120,10 +121,16 @@ object MusicLauncher {
  * Une tentative de lecture de playlist. Ne coupe jamais la sonnerie elle-même : c'est AlarmService qui décide,
  * en constatant que de la musique sort réellement (AudioManager.isMusicActive).
  */
-class MusicPlayback(private val ctx: Context, private val url: String, private val log: (String) -> Unit) {
+class MusicPlayback(
+    private val ctx: Context,
+    private val url: String,
+    private val shuffle: Boolean,
+    private val log: (String) -> Unit,
+) {
     private var browser: MediaBrowser? = null
     private var controller: MediaController? = null
     private var linkOpened = false
+    private var shuffled = false
 
     fun start() {
         val pkg = MusicLauncher.pickPackage(ctx)
@@ -179,6 +186,32 @@ class MusicPlayback(private val ctx: Context, private val url: String, private v
             !linkOpened -> openLink()
             c != null -> runCatching { c.transportControls.play() }
             else -> MusicLauncher.requestPlay(ctx)
+        }
+    }
+
+    /**
+     * Lecture aléatoire, appelée quand la musique joue (la file d'attente est alors connue) :
+     * active le mode aléatoire puis saute à un titre tiré au hasard dans la file.
+     */
+    fun shuffleNow() {
+        if (!shuffle || shuffled) return
+        val c = controller ?: return
+        shuffled = true
+        // Commande envoyée par MediaControllerCompat.setShuffleMode (AndroidX), comprise par les lecteurs AndroidX/Media3.
+        runCatching {
+            c.transportControls.sendCustomAction(
+                "android.support.v4.media.session.action.SET_SHUFFLE_MODE",
+                Bundle().apply { putInt("android.support.v4.media.session.action.ARGUMENT_SHUFFLE_MODE", 1) },
+            )
+        }
+        val queue = c.queue.orEmpty()
+        if (queue.size > 1) {
+            val pick = queue.random()
+            runCatching { c.transportControls.skipToQueueItem(pick.queueId) }
+            log("Aléatoire : titre ${queue.indexOf(pick) + 1} sur ${queue.size}")
+        } else {
+            runCatching { c.transportControls.skipToNext() }
+            log("Aléatoire : file d'attente non fournie par l'application, passage au titre suivant")
         }
     }
 
