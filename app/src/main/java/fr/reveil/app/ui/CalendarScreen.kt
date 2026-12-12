@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -24,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -235,7 +236,7 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
             focus?.let { f ->
                 val info = infos[f] ?: dayInfo(data, f)
                 item {
-                    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 Format.dayLabel(f).replaceFirstChar { it.uppercase() } + " · semaine ${info.week} (${if (info.week % 2 == 0) "paire" else "impaire"})",
@@ -260,7 +261,7 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                     )
                     data.exceptions.forEach { e ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).padding(vertical = 2.dp),
+                            Modifier.fillMaxWidth().clip(SquircleShape(12.dp)).padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             TextButton(onClick = { dialog = e }, modifier = Modifier.weight(1f)) {
@@ -269,7 +270,7 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                             IconButton(onClick = { vm.removeException(e.id) }) { Icon(Icons.Default.Delete, "Supprimer l'exception") }
                         }
                     }
-                    OutlinedButton(onClick = { creating = true }) { Text("Ajouter une exception") }
+                    OutlinedButton(shape = ButtonShape, onClick = { creating = true }) { Text("Ajouter une exception") }
                 }
             }
         }
@@ -290,7 +291,7 @@ private fun MarksSummary(data: AppData, vm: MainViewModel) {
     fun txt(l: List<LocalDate>) = groupRanges(l).joinToString(" ; ") { (s, e) ->
         if (s == e) Format.shortDate(s) else "${Format.shortDate(s)} → ${Format.shortDate(e)}"
     }
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+    Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (leave.isNotEmpty()) {
                 Text("Congés : ${leave.size} jour(s)", fontWeight = FontWeight.SemiBold, color = SoftRed)
@@ -346,7 +347,7 @@ private fun MonthGrid(
                 val weekStart = start.plusDays(r * 7L)
                 val even = NextOccurrence.isEvenWeek(weekStart)
                 Row(
-                    Modifier.fillMaxWidth().height(ROW_H).clip(RoundedCornerShape(14.dp))
+                    Modifier.fillMaxWidth().height(ROW_H).clip(SquircleShape(16.dp))
                         .background(if (even) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -372,11 +373,11 @@ private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: 
     val bg = when { markL -> SoftRed.copy(alpha = 0.30f); markF -> SoftGreen.copy(alpha = 0.40f); else -> Color.Transparent }
     val exRing = when { leave && !markL -> SoftRed; force && !markF -> SoftGreen; else -> null }
     Box(
-        modifier.height(54.dp).padding(2.dp).clip(RoundedCornerShape(14.dp)).background(bg)
+        modifier.height(54.dp).padding(2.dp).clip(SquircleShape(16.dp)).background(bg)
             .then(
-                if (exRing != null) Modifier.border(BorderStroke(1.5.dp, exRing), RoundedCornerShape(14.dp))
-                else if (today) Modifier.border(BorderStroke(1.5.dp, cs.secondary), RoundedCornerShape(14.dp))
-                else if (focused) Modifier.border(BorderStroke(1.dp, cs.outline), RoundedCornerShape(14.dp)) else Modifier,
+                if (exRing != null) Modifier.border(BorderStroke(1.5.dp, exRing), SquircleShape(16.dp))
+                else if (today) Modifier.border(BorderStroke(1.5.dp, cs.secondary), SquircleShape(16.dp))
+                else if (focused) Modifier.border(BorderStroke(1.dp, cs.outline), SquircleShape(16.dp)) else Modifier,
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -417,8 +418,8 @@ private fun ExceptionDialog(data: AppData, ini: CalendarException?, defaultDay: 
                 ChipRow(listOf<Int?>(null) + data.alarms.map { it.id }, alarmId,
                     { id -> if (id == null) "Toutes les alarmes" else data.alarms.firstOrNull { it.id == id }?.label?.ifBlank { "Alarme $id" } ?: "Alarme $id" }) { alarmId = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { pick = 1 }) { Text("Du " + Format.shortDate(start)) }
-                    OutlinedButton(onClick = { pick = 2 }) { Text("au " + Format.shortDate(end)) }
+                    OutlinedButton(shape = ButtonShape, onClick = { pick = 1 }) { Text("Du " + Format.shortDate(start)) }
+                    OutlinedButton(shape = ButtonShape, onClick = { pick = 2 }) { Text("au " + Format.shortDate(end)) }
                 }
                 ToggleRow("Se répète chaque année", yearly) { yearly = it }
             }

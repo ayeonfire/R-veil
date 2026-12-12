@@ -28,8 +28,9 @@ Alternative : Android Studio (Ladybug ou plus récent) → Open → dossier du p
 Voir Paramètres > Journal des modifications dans l’application.
 
 ## Limites connues (voir SPECIFICATIONS.md)
-- YouTube Music ReVanced : aucune API publique ne permet de lancer une playlist comme sonnerie. Alternative livrée :
-  un lien de playlist ouvert **après** l'arrêt de l'alarme.
+- YouTube Music ReVanced : aucune API publique n'en fait une sonnerie garantie. Le réveil tente une connexion directe
+  au lecteur (`MediaBrowser`), puis le lien ; la sonnerie du téléphone reste active tant que la musique ne sort pas
+  et reprend si elle s'arrête. Le bouton « Tester comme au réveil » indique ce que votre téléphone accepte.
 - OneDrive : pas d'intégration Microsoft Graph (nécessite l'enregistrement d'une application Azure). Alternative livrée :
   le sélecteur de fichiers Android donne accès à OneDrive ; le fichier est copié localement pour sonner hors ligne.
 - Aucun widget d'écran verrouillé n'est promis : notification discrète + icône d'alarme système.

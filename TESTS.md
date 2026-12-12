@@ -25,10 +25,16 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 23 | Permission refusée | M (bandeau d'alerte + écran Paramètres) |
 | 24 | Économie de batterie Realme | M |
 | 25 | Import invalide | A `import_rejects_garbage…` |
+| 26 | Forme squircle (points sur la superellipse) | A `quarterLiesOnSuperellipseAndJoinsTheEdges` |
+| 27 | Playlist comme sonnerie, téléphone **déverrouillé** | M (« Tester comme au réveil », puis alarme à +2 min) |
+| 28 | Playlist comme sonnerie, téléphone **verrouillé**, écran éteint | M : la musique doit prendre le relais, sinon la sonnerie du téléphone continue |
+| 29 | Playlist en mode avion | M : la sonnerie du téléphone doit reprendre ~6 s après l'arrêt de la musique |
+| 30 | Playlist avec « Ne pas déranger » | M : la sonnerie du téléphone reste active |
+| 31 | Volume Médias à 0 avant la playlist | M : la musique doit être audible puis le volume revenir à 0 après l'arrêt |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.
 Puis : alarme à +2 min app fermée (balayée des récentes) ; alarme à +3 min puis redémarrage ; mode avion + fichier local.
 
 ## Risque connu
-Code jamais compilé : des erreurs d'API Compose/Kotlin sont possibles au premier build. Renvoyez le journal de la CI.
+La CI compile et exécute les tests unitaires ; rien n'est vérifié sur un téléphone tant que les scénarios M ne sont pas faits.

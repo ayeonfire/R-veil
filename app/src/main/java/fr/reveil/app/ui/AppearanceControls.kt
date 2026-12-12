@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -103,8 +104,8 @@ fun ColorPickerBlock(
         Text("Luminosité", style = MaterialTheme.typography.labelMedium)
         Slider(value = v, onValueChange = { v = it }, valueRange = 0f..1f)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onPick(mineHex) }) { Text("Utiliser") }
-            OutlinedButton(onClick = { onSave(mineHex) }) { Text("Enregistrer cette couleur") }
+            Button(shape = ButtonShape, onClick = { onPick(mineHex) }) { Text("Utiliser") }
+            OutlinedButton(shape = ButtonShape, onClick = { onSave(mineHex) }) { Text("Enregistrer cette couleur") }
         }
     }
 }
@@ -119,8 +120,8 @@ fun RingThemePicker(s: AppSettings, vm: MainViewModel) {
         RingTheme.entries.forEach { t ->
             val on = t == s.ringTheme
             Box(
-                Modifier.weight(1f).aspectRatio(0.62f).clip(RoundedCornerShape(16.dp))
-                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline, RoundedCornerShape(16.dp))
+                Modifier.weight(1f).aspectRatio(0.62f).clip(SquircleShape(16.dp))
+                    .border(if (on) 3.dp else 1.dp, if (on) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outline, SquircleShape(16.dp))
                     .clickable { vm.updateSettings { it.copy(ringTheme = t) } },
                 contentAlignment = Alignment.Center,
             ) {
@@ -141,7 +142,7 @@ fun RingThemePicker(s: AppSettings, vm: MainViewModel) {
             onDeleteSaved = { hex -> vm.updateSettings { it.copy(savedColors = it.savedColors - hex) } },
         )
     }
-    OutlinedButton(onClick = { preview = true }) { Text("Aperçu plein écran") }
+    OutlinedButton(shape = ButtonShape, onClick = { preview = true }) { Text("Aperçu plein écran") }
     if (preview) RingPreviewDialog(s, accent, vm) { preview = false }
 }
 
@@ -157,7 +158,7 @@ private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, 
                 Text("Lundi 12 janvier", color = Color(0xFFBED3C3), fontSize = 20.sp)
                 Spacer(Modifier.weight(1f))
                 Box(
-                    Modifier.fillMaxWidth().height(70.dp).clip(RoundedCornerShape(26.dp)).background(Color(0xFFCE6A6B)),
+                    Modifier.fillMaxWidth().height(70.dp).clip(SquircleShape(24.dp)).background(Color(0xFFCE6A6B)),
                     contentAlignment = Alignment.Center,
                 ) { Text("ARRÊTER LE RÉVEIL", color = Color.White, fontWeight = FontWeight.Bold) }
                 Spacer(Modifier.height(16.dp))
@@ -165,7 +166,7 @@ private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, 
                     RingTheme.entries.forEach { r -> FilterChip(selected = r == t, onClick = { t = r }, label = { Text(ringThemeLabel(r)) }) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.updateSettings { it.copy(ringTheme = t) }; onClose() }) { Text("Choisir ce fond") }
+                    Button(shape = ButtonShape, onClick = { vm.updateSettings { it.copy(ringTheme = t) }; onClose() }) { Text("Choisir ce fond") }
                     TextButton(onClick = onClose) { Text("Fermer", color = Color.White) }
                 }
             }

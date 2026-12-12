@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,7 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -129,7 +130,7 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                 if (Build.VERSION.SDK_INT in 31..32) PermRow("Alarmes exactes", perms.exactAlarms, "Pour sonner à la seconde près.") { SystemScreens.open(ctx, SystemScreens.exactAlarms(ctx)) }
                 if (Build.VERSION.SDK_INT >= 34) PermRow("Affichage plein écran", perms.fullScreen, "Pour afficher le réveil sur l'écran verrouillé.") { SystemScreens.open(ctx, SystemScreens.fullScreen(ctx)) }
                 PermRow("Batterie sans restriction", perms.batteryUnrestricted, "Recommandé, surtout sur Realme.") { SystemScreens.open(ctx, SystemScreens.battery(ctx)) }
-                OutlinedButton(onClick = { SystemScreens.open(ctx, SystemScreens.appDetails(ctx)) }) { Text("Ouvrir les réglages de l'application") }
+                OutlinedButton(shape = ButtonShape, onClick = { SystemScreens.open(ctx, SystemScreens.appDetails(ctx)) }) { Text("Ouvrir les réglages de l'application") }
                 Text(
                     "Realme (Realme UI) : dans les réglages de l'application, ouvrez « Utilisation de la batterie » puis choisissez " +
                         "« Autoriser l'activité en arrière-plan » / « Sans restriction ». Activez « Démarrage automatique » " +
@@ -140,15 +141,15 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                 )
             }
             Group("Tester") {
-                Button(onClick = {
+                Button(shape = ButtonShape, onClick = {
                     vm.scheduleTest()
                     message = "Un réveil de test sonnera dans 1 minute. Verrouillez le téléphone et patientez."
                 }) { Text("Faire sonner dans 1 minute") }
             }
             BackupGroup(vm) { message = it }
             Group("Sauvegarde manuelle") {
-                OutlinedButton(onClick = { exporter.launch("horloge-config.json") }) { Text("Exporter la configuration (Drive, stockage…)") }
-                OutlinedButton(onClick = {
+                OutlinedButton(shape = ButtonShape, onClick = { exporter.launch("horloge-config.json") }) { Text("Exporter la configuration (Drive, stockage…)") }
+                OutlinedButton(shape = ButtonShape, onClick = {
                     runCatching {
                         val f = java.io.File(ctx.cacheDir, "backup").apply { mkdirs() }.resolve("horloge-sauvegarde.json")
                         f.writeText(vm.exportJsonText())
@@ -159,14 +160,14 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                         ctx.startActivity(android.content.Intent.createChooser(send, "Envoyer la sauvegarde vers…"))
                     }.onFailure { message = "Partage impossible : ${it.message}" }
                 }) { Text("Envoyer la sauvegarde vers… (OneDrive, e-mail…)") }
-                OutlinedButton(onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Importer une configuration") }
+                OutlinedButton(shape = ButtonShape, onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Importer une configuration") }
                 Text("« Envoyer vers… » ouvre la liste de partage Android : choisissez OneDrive (ou tout autre service installé). L'export contient alarmes, congés, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
                     style = MaterialTheme.typography.bodySmall)
             }
             Group("Diagnostic et nouveautés") {
-                Button(onClick = onDiagnostic) { Text("Diagnostic du réveil") }
-                OutlinedButton(onClick = { showChangelog = true }) { Text("Journal des modifications") }
-                OutlinedButton(onClick = { showLog = true }) { Text("Journal des sonneries") }
+                Button(shape = ButtonShape, onClick = onDiagnostic) { Text("Diagnostic du réveil") }
+                OutlinedButton(shape = ButtonShape, onClick = { showChangelog = true }) { Text("Journal des modifications") }
+                OutlinedButton(shape = ButtonShape, onClick = { showLog = true }) { Text("Journal des sonneries") }
                 Text("Le journal des sonneries indique, pour chaque alarme, si elle a sonné, été ignorée (agenda), relancée ou arrêtée : utile si une alarme n'a pas sonné.", style = MaterialTheme.typography.bodySmall)
             }
             Group("À propos") { Text("Réveil ${BuildConfig.VERSION_NAME} · données stockées uniquement sur ce téléphone") }
@@ -206,7 +207,7 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
 private fun Group(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
-        Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
         }
     }
@@ -258,7 +259,7 @@ private fun CalendarGroup(data: AppData, vm: MainViewModel) {
         }
         if (!s.calendarSyncEnabled) return@Group
         if (!granted) {
-            Button(onClick = { launcher.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Autoriser la lecture de l'agenda") }
+            Button(shape = ButtonShape, onClick = { launcher.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Autoriser la lecture de l'agenda") }
             return@Group
         }
         Text("Pour chaque agenda : « Mots-clés » = seuls les événements dont le titre contient un mot ci-dessous ; " +
@@ -275,7 +276,7 @@ private fun CalendarGroup(data: AppData, vm: MainViewModel) {
         val synced = if (data.calendarSyncedAt > 0) DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(data.calendarSyncedAt)) else "jamais"
         Text("Dernière lecture : $synced · ${data.calendarSkips.size} jour(s) sans réveil sur 120 jours", style = MaterialTheme.typography.bodySmall)
         data.calendarSkips.take(6).forEach { Text("• ${it.date} — ${it.title}", style = MaterialTheme.typography.bodySmall) }
-        OutlinedButton(onClick = { vm.refreshCalendar() }) { Text("Actualiser maintenant") }
+        OutlinedButton(shape = ButtonShape, onClick = { vm.refreshCalendar() }) { Text("Actualiser maintenant") }
     }
 }
 
@@ -290,13 +291,13 @@ private fun MusicGroup(data: AppData, vm: MainViewModel) {
             else "Utilisée : ${MusicLauncher.labelOf(ctx, used) ?: used}\n$used",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Button(onClick = { picker = true }) { Text("Choisir dans la liste des applications") }
+        Button(shape = ButtonShape, onClick = { picker = true }) { Text("Choisir dans la liste des applications") }
         ToggleRow(
             "Convertir les liens de playlist en liens de lecture", data.settings.musicConvertLink,
             subtitle = "music.youtube.com/playlist?list=ID devient …/watch?list=ID, qui lance la lecture",
         ) { v -> vm.updateSettings { it.copy(musicConvertLink = v) } }
         if (data.settings.musicPackage.isNotBlank()) {
-            OutlinedButton(onClick = { vm.updateSettings { it.copy(musicPackage = "") } }) { Text("Revenir à la détection automatique") }
+            OutlinedButton(shape = ButtonShape, onClick = { vm.updateSettings { it.copy(musicPackage = "") } }) { Text("Revenir à la détection automatique") }
         }
         Text(
             "La liste contient les noms de package réels des applications installées sur ce téléphone : c'est la façon fiable de trouver le bon. " +
@@ -384,12 +385,12 @@ private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
     }
     Group("Sauvegarde automatique") {
         Text(status, style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = { picker.launch(null) }) { Text(if (folder == null) "Choisir le dossier de sauvegarde" else "Changer de dossier") }
+        Button(shape = ButtonShape, onClick = { picker.launch(null) }) { Text(if (folder == null) "Choisir le dossier de sauvegarde" else "Changer de dossier") }
         if (folder != null) {
-            OutlinedButton(onClick = {
+            OutlinedButton(shape = ButtonShape, onClick = {
                 Thread { fr.reveil.app.data.AutoBackup.backupNow(ctx) }.also { it.start(); it.join(4000) }; tick++
             }) { Text("Sauvegarder maintenant") }
-            OutlinedButton(onClick = { onMessage(vm.restoreFromBackupFolder()) }) { Text("Restaurer depuis ce dossier") }
+            OutlinedButton(shape = ButtonShape, onClick = { onMessage(vm.restoreFromBackupFolder()) }) { Text("Restaurer depuis ce dossier") }
             TextButton(onClick = { fr.reveil.app.data.AutoBackup.clear(ctx); tick++ }) { Text("Désactiver") }
         }
         Text(

@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,7 +50,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
@@ -337,7 +338,7 @@ private fun NotificationPermissionRequest() {
 private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, bed: BedtimePlanner.Bedtime?, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth(), shape = SquircleShape(16.dp),
         color = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -365,7 +366,7 @@ private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, 
 @Composable
 private fun WarningCard(text: String, actions: List<Pair<String, () -> Unit>>) {
     Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+        Modifier.fillMaxWidth(), shape = SquircleShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -461,7 +462,7 @@ private fun AlarmCard(
     }
     Card(
         modifier = modifier.fillMaxWidth().scale(scale).combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = RoundedCornerShape(28.dp),
+        shape = SquircleShape(28.dp),
         border = BorderStroke(if (highlighted) 3.dp else 1.dp, if (highlighted) cs.secondary else cs.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = if (isSelected || highlighted) cs.secondaryContainer else cs.surfaceContainer),
     ) {
@@ -526,7 +527,7 @@ private fun DayPills(days: Set<Int>, note: String?) {
 
 @Composable
 private fun Tag(text: String) {
-    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(shape = SquircleShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
         Text(text, Modifier.padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -552,6 +553,6 @@ private fun EmptyState(onAdd: () -> Unit) {
             "Créez votre premier réveil en quelques secondes.", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
-        Button(onClick = onAdd) { Text("Créer un réveil") }
+        Button(shape = ButtonShape, onClick = onAdd) { Text("Créer un réveil") }
     }
 }

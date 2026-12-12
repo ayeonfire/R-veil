@@ -2,6 +2,7 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.ButtonShape
 import android.app.Activity
 import android.content.Intent
 import android.media.AudioAttributes
@@ -99,7 +100,7 @@ private fun SoundPreviewButton(choice: SoundChoice) {
     val scope = rememberCoroutineScope()
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
-    OutlinedButton(onClick = click@{
+    OutlinedButton(shape = ButtonShape, onClick = click@{
         player?.let { it.release(); player = null; return@click }
         var mp: MediaPlayer? = null
         for (u in AlarmSounds.candidates(ctx, choice.source, choice.uri)) {

@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
@@ -148,7 +149,7 @@ fun DiagnosticScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
         ) {
             item {
                 Card(
-                    Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
+                    Modifier.fillMaxWidth(), shape = SquircleShape(24.dp),
                     colors = CardDefaults.cardColors(containerColor = if (problems == 0) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.tertiaryContainer),
                 ) {
                     Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -170,11 +171,11 @@ fun DiagnosticScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { vm.scheduleTestIn(10); message = "Un réveil de test sonnera dans 10 secondes." }) { Text("Sonner dans 10 s") }
-                    OutlinedButton(onClick = { vm.scheduleTestIn(60); message = "Un réveil de test sonnera dans 1 minute." }) { Text("Dans 1 min") }
+                    Button(shape = ButtonShape, onClick = { vm.scheduleTestIn(10); message = "Un réveil de test sonnera dans 10 secondes." }) { Text("Sonner dans 10 s") }
+                    OutlinedButton(shape = ButtonShape, onClick = { vm.scheduleTestIn(60); message = "Un réveil de test sonnera dans 1 minute." }) { Text("Dans 1 min") }
                 }
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { vm.rescheduleNow(); tick++; message = "Toutes les alarmes ont été reprogrammées." }) { Text("Reprogrammer tout") }
+                    OutlinedButton(shape = ButtonShape, onClick = { vm.rescheduleNow(); tick++; message = "Toutes les alarmes ont été reprogrammées." }) { Text("Reprogrammer tout") }
                     TextButton(onClick = { tick++ }) { Text("Actualiser") }
                 }
             }

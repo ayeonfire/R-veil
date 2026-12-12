@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- Nécessaire pour ouvrir un lien de playlist (YouTube Music / ReVanced) après l'arrêt. -->
+    <!-- Nécessaire pour piloter YouTube Music / ReVanced (connexion directe ou lien de playlist). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -22,6 +22,10 @@
         </intent>
         <package android:name="app.revanced.android.apps.youtube.music" />
         <package android:name="com.google.android.apps.youtube.music" />
+        <!-- Connexion directe au lecteur (MediaBrowser) d'une application choisie dans la liste. -->
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="https" />

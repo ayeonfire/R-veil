@@ -1,6 +1,10 @@
 package fr.reveil.app.alarm
 
+import android.content.ComponentName
 import android.content.Context
+import android.media.browse.MediaBrowser
+import android.media.session.MediaController
+import android.service.media.MediaBrowserService
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
@@ -10,10 +14,11 @@ import android.view.KeyEvent
 import fr.reveil.app.reveil
 
 /**
- * Seuls moyens publics d'agir sur une application musicale tierce :
- *  1) ouvrir un lien (ACTION_VIEW) ciblant son package ;
- *  2) envoyer une touche média Lecture/Pause à la dernière session média active.
- * Rien ne garantit que l'application démarre la lecture : c'est elle qui décide.
+ * Moyens publics d'agir sur une application musicale tierce, du plus direct au plus général :
+ *  1) MediaBrowser : connexion à son service de navigation (celui d'Android Auto), sans écran ni autorisation ;
+ *  2) ouvrir un lien (ACTION_VIEW) ciblant son package ;
+ *  3) envoyer une touche média Lecture/Pause à la dernière session média active.
+ * Rien ne garantit que l'application accepte ou démarre la lecture : c'est elle qui décide.
  */
 object MusicLauncher {
     private val KNOWN = listOf("app.revanced.android.apps.youtube.music", "com.google.android.apps.youtube.music")
@@ -52,19 +57,29 @@ object MusicLauncher {
 
     fun requestPause(ctx: Context) = mediaKey(ctx, KeyEvent.KEYCODE_MEDIA_PAUSE)
 
-    /** Test complet : ouvre le lien, tente Lecture, puis vérifie si de la musique joue. */
+    /** Service MediaBrowser exposé par l'application (null si elle n'en a pas ou n'est pas visible). */
+    fun browserService(ctx: Context, pkg: String): ComponentName? =
+        runCatching {
+            ctx.packageManager.queryIntentServices(Intent(MediaBrowserService.SERVICE_INTERFACE).setPackage(pkg), 0)
+                .firstOrNull()?.serviceInfo?.let { ComponentName(it.packageName, it.name) }
+        }.getOrNull()
+
+    /** Test complet par le même chemin que la sonnerie : connexion directe, puis lien, puis Lecture. */
     fun testSequence(ctx: Context, url: String, report: (String) -> Unit) {
-        report(launchReport(ctx, url).second)
+        val m = MusicPlayback(ctx, url, report)
+        m.start()
         val h = Handler(Looper.getMainLooper())
-        h.postDelayed({ requestPlay(ctx) }, 6_000)
+        val am = ctx.getSystemService(AudioManager::class.java)
+        h.postDelayed({ if (!am.isMusicActive) m.nudge() }, 6_000)
+        h.postDelayed({ if (!am.isMusicActive) m.nudge() }, 11_000)
         h.postDelayed({
-            val playing = ctx.getSystemService(AudioManager::class.java).isMusicActive
             report(
-                if (playing) "Lecture détectée : le lancement fonctionne."
-                else "Aucune lecture détectée après 11 s." +
-                    " Le lien ou l'application ne démarre pas la lecture seule : utilisez un lien de lecture complet (watch?v=…&list=…).",
+                if (am.isMusicActive) "Lecture détectée : la playlist peut servir de sonnerie."
+                else "Aucune lecture détectée après 16 s : la sonnerie du téléphone prendra le relais au réveil." +
+                    " Essayez un lien de lecture complet (watch?v=…&list=…).",
             )
-        }, 11_000)
+            m.release()
+        }, 16_000)
     }
 
     /** Retourne (succès, explication lisible). */
@@ -96,5 +111,67 @@ object MusicLauncher {
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
             am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
         }
+    }
+}
+
+/**
+ * Une tentative de lecture de playlist. Ne coupe jamais la sonnerie elle-même : c'est AlarmService qui décide,
+ * en constatant que de la musique sort réellement (AudioManager.isMusicActive).
+ */
+class MusicPlayback(private val ctx: Context, private val url: String, private val log: (String) -> Unit) {
+    private var browser: MediaBrowser? = null
+    private var controller: MediaController? = null
+    private var linkOpened = false
+
+    fun start() {
+        val pkg = MusicLauncher.pickPackage(ctx)
+        val service = pkg?.let { MusicLauncher.browserService(ctx, it) }
+        if (service == null) {
+            log("Pas de connexion directe possible : ouverture du lien.")
+            openLink()
+            return
+        }
+        val callback = object : MediaBrowser.ConnectionCallback() {
+            override fun onConnected() {
+                val c = runCatching { MediaController(ctx, browser!!.sessionToken) }.getOrNull()
+                if (c == null) { onConnectionFailed(); return }
+                controller = c
+                log("Connexion directe acceptée par $pkg.")
+                runCatching { c.transportControls.playFromUri(Uri.parse(MusicLauncher.playbackUrl(url)), null) }
+            }
+            override fun onConnectionFailed() {
+                log("Connexion directe refusée par $pkg : ouverture du lien.")
+                openLink()
+            }
+            override fun onConnectionSuspended() { controller = null }
+        }
+        browser = runCatching { MediaBrowser(ctx, service, callback, null).also { it.connect() } }
+            .getOrElse { openLink(); null }
+    }
+
+    /** Relance si rien ne joue : d'abord le lien (si la connexion directe a ignoré la playlist), puis « Lecture ». */
+    fun nudge() {
+        val c = controller
+        when {
+            !linkOpened -> openLink()
+            c != null -> runCatching { c.transportControls.play() }
+            else -> MusicLauncher.requestPlay(ctx)
+        }
+    }
+
+    fun pause() {
+        controller?.let { runCatching { it.transportControls.pause() } } ?: MusicLauncher.requestPause(ctx)
+    }
+
+    fun release() {
+        runCatching { browser?.disconnect() }
+        browser = null
+        controller = null
+    }
+
+    private fun openLink() {
+        if (linkOpened) return
+        linkOpened = true
+        log(MusicLauncher.launchReport(ctx, url).second)
     }
 }

@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -222,7 +223,7 @@ private fun TimerCard(t: TimerItem, now: Long, vm: MainViewModel) {
     val track = cs.surfaceVariant
     val arc = if (t.running) cs.secondary else cs.outline
     Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp),
+        Modifier.fillMaxWidth(), shape = SquircleShape(28.dp),
         border = androidx.compose.foundation.BorderStroke(1.dp, cs.outlineVariant),
         colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer),
     ) {
@@ -244,12 +245,12 @@ private fun TimerCard(t: TimerItem, now: Long, vm: MainViewModel) {
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (t.running) {
-                        Button(onClick = { vm.timerPause(t.id) }) { Text("Pause") }
-                        OutlinedButton(onClick = { vm.timerAddMinute(t.id) }) { Text("+1 min") }
+                        Button(shape = ButtonShape, onClick = { vm.timerPause(t.id) }) { Text("Pause") }
+                        OutlinedButton(shape = ButtonShape, onClick = { vm.timerAddMinute(t.id) }) { Text("+1 min") }
                     } else {
-                        Button(onClick = { vm.timerStart(t.id) }) { Text(if (t.pausedMs > 0) "Reprendre" else "Démarrer") }
+                        Button(shape = ButtonShape, onClick = { vm.timerStart(t.id) }) { Text(if (t.pausedMs > 0) "Reprendre" else "Démarrer") }
                     }
-                    if (t.running || t.pausedMs > 0) OutlinedButton(onClick = { vm.timerReset(t.id) }) { Text("Réinitialiser") }
+                    if (t.running || t.pausedMs > 0) OutlinedButton(shape = ButtonShape, onClick = { vm.timerReset(t.id) }) { Text("Réinitialiser") }
                 }
             }
         }
@@ -321,11 +322,11 @@ fun StopwatchScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () 
                 OutlinedButton(
                     onClick = { if (running) vm.swLap() else vm.swReset() },
                     enabled = running || elapsed > 0,
-                    modifier = Modifier.weight(1f).height(64.dp), shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.weight(1f).height(64.dp), shape = SquircleShape(24.dp),
                 ) { Text(if (running) "Tour" else "Réinitialiser", fontSize = 18.sp) }
                 Button(
                     onClick = { vm.swToggle() },
-                    modifier = Modifier.weight(1f).height(64.dp), shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.weight(1f).height(64.dp), shape = SquircleShape(24.dp),
                     colors = if (running) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                     else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
                 ) { Text(if (running) "Pause" else if (elapsed > 0) "Reprendre" else "Démarrer", fontSize = 18.sp) }

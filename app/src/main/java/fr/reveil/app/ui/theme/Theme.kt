@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.lerp
 import android.content.Context
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -69,10 +68,11 @@ private val ReveilTypography = Typography().let { t ->
 }
 
 private val ReveilShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = SquircleShape(12.dp),
+    small = SquircleShape(12.dp),
+    medium = SquircleShape(16.dp),
+    large = SquircleShape(24.dp),
+    extraLarge = SquircleShape(28.dp),
 )
 
 /** true si l'utilisateur a désactivé les animations dans les options système. */

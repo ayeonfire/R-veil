@@ -2,8 +2,9 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Notifications
@@ -140,6 +141,7 @@ fun EditAlarmScreen(
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     error?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
                     Button(
+                        shape = ButtonShape,
                         onClick = { onSave(eff.copy(enabled = true)) }, enabled = error == null,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) { Text("Enregistrer", fontSize = 17.sp) }
@@ -153,7 +155,7 @@ fun EditAlarmScreen(
         ) {
             // 1. Heure et nom
             Surface(
-                shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = SquircleShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -169,7 +171,7 @@ fun EditAlarmScreen(
                         Text(
                             Format.minutes(a.minuteOfDay),
                             style = MaterialTheme.typography.displayLarge.copy(fontSize = 76.sp),
-                            modifier = Modifier.clip(RoundedCornerShape(16.dp)).clickable { showTime = true }.padding(horizontal = 16.dp, vertical = 4.dp),
+                            modifier = Modifier.clip(SquircleShape(16.dp)).clickable { showTime = true }.padding(horizontal = 16.dp, vertical = 4.dp),
                         )
                         Text("Touchez l'heure pour la modifier", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -177,7 +179,7 @@ fun EditAlarmScreen(
                         value = a.label, onValueChange = { a = a.copy(label = it.take(40)) },
                         label = { Text("Nom de l'alarme") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
-                    Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Surface(shape = SquircleShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
                             next?.let { "Sonnera ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
                                 ?: "Aucun déclenchement à venir avec ces réglages",
@@ -238,7 +240,7 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
                 )
                 TextButton(onClick = { onChange(a.copy(onceAuto = false, onceDate = d.toString())) }) { Text("Choisir une date précise") }
             } else {
-                OutlinedButton(onClick = { pickDate = true }) {
+                OutlinedButton(shape = ButtonShape, onClick = { pickDate = true }) {
                     Text("Date : " + (a.onceDate?.let { Format.shortDate(LocalDate.parse(it)) } ?: "à choisir"))
                 }
                 TextButton(onClick = { onChange(a.copy(onceAuto = true)) }) { Text("Automatique : prochaine occurrence de l'heure") }
@@ -273,7 +275,7 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
             WeekTimes("Semaines paires", a.evenWeek) { onChange(a.copy(evenWeek = it)) }
             WeekTimes("Semaines impaires", a.oddWeek) { onChange(a.copy(oddWeek = it)) }
             var baseDialog by remember { mutableStateOf(false) }
-            OutlinedButton(onClick = { baseDialog = true }) { Text("Heure des jours forcés : ${Format.minutes(a.minuteOfDay)}") }
+            OutlinedButton(shape = ButtonShape, onClick = { baseDialog = true }) { Text("Heure des jours forcés : ${Format.minutes(a.minuteOfDay)}") }
             if (baseDialog) TimeDialog(a.minuteOfDay, onDismiss = { baseDialog = false }) { onChange(a.copy(minuteOfDay = it)) }
         }
         ScheduleMode.DATES -> {
@@ -283,7 +285,7 @@ private fun ScheduleEditor(a: Alarm, onChange: (Alarm) -> Unit) {
                     IconButton(onClick = { onChange(a.copy(dates = a.dates - d)) }) { Icon(Icons.Default.Close, "Retirer") }
                 }
             }
-            OutlinedButton(onClick = { pickDate = true }) { Text("Ajouter une date") }
+            OutlinedButton(shape = ButtonShape, onClick = { pickDate = true }) { Text("Ajouter une date") }
             if (pickDate) DateDialog(null, { pickDate = false }) {
                 onChange(a.copy(dates = (a.dates + it.toString()).distinct()))
             }
@@ -395,17 +397,18 @@ private fun PlaylistEditor(a: Alarm, onChange: (Alarm) -> Unit) {
         placeholder = { Text("https://music.youtube.com/watch?v=…&list=…") },
         singleLine = true, modifier = Modifier.fillMaxWidth(),
     )
-    if (!a.musicAppUrl.isNullOrBlank()) OutlinedButton(onClick = {
+    if (!a.musicAppUrl.isNullOrBlank()) OutlinedButton(shape = ButtonShape, onClick = {
         MusicLauncher.testSequence(ctx, a.musicAppUrl.trim()) { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() }
-    }) { Text("Tester le lancement complet (11 s)") }
+    }) { Text("Tester comme au réveil (16 s)") }
     ToggleRow(
         "Lancer la playlist dès la sonnerie", a.musicAtRing,
-        subtitle = if (a.musicAtRing) "La sonnerie du téléphone sert de secours : elle se coupe seule dès que la musique joue."
+        subtitle = if (a.musicAtRing) "La sonnerie du téléphone démarre d'abord, se coupe dès que la musique joue et reprend si elle s'arrête."
         else "Sinon la playlist s'ouvre après « Arrêter le réveil ».",
     ) { onChange(a.copy(musicAtRing = it)) }
     Text(
-        "Utilisez un lien de lecture (music.youtube.com/watch?v=…&list=…). Le démarrage de la lecture dépend de YouTube Music : " +
-            "le réveil ne peut pas le garantir, d'où la sonnerie de secours. L'application utilisée se choisit dans Paramètres.",
+        "Fonctionne écran verrouillé si YouTube Music accepte la connexion directe (le test vous le dit) ; sinon la playlist " +
+            "ne démarre souvent qu'après déverrouillage. Le volume Médias suit la montée du volume. En « Ne pas déranger », " +
+            "la sonnerie du téléphone reste active. L'application utilisée se choisit dans Paramètres.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
@@ -439,7 +442,7 @@ private fun PreviewButton(path: String, startMs: Long, endMs: Long) {
     val scope = rememberCoroutineScope()
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(Unit) { onDispose { player?.release(); player = null } }
-    OutlinedButton(onClick = click@{
+    OutlinedButton(shape = ButtonShape, onClick = click@{
         player?.let { it.release(); player = null; return@click }
         val mp = runCatching {
             MediaPlayer().apply { setDataSource(path); prepare(); seekTo(startMs.toInt()); start() }
@@ -476,7 +479,7 @@ private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: () -> Unit
             "il est alors réglé à 50 % le temps de la sonnerie.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    FilledTonalButton(onClick = onTest) {
+    FilledTonalButton(shape = ButtonShape, onClick = onTest) {
         Icon(Icons.Default.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Enregistrer et tester maintenant")
     }
 }
@@ -549,7 +552,7 @@ private fun RampPreview(a: Alarm) {
         player = null
     }
     DisposableEffect(Unit) { onDispose { stop() } }
-    OutlinedButton(onClick = click@{
+    OutlinedButton(shape = ButtonShape, onClick = click@{
         if (player != null) { stop(); return@click }
         var mp: MediaPlayer? = null
         for (u in AlarmSounds.candidates(ctx, current.sound, current.soundUri)) {

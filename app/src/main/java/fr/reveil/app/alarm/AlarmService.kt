@@ -27,6 +27,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fr.reveil.app.R
 import fr.reveil.app.data.EventLog
+import kotlin.math.roundToInt
 import fr.reveil.app.domain.SnoozePolicy
 import fr.reveil.app.domain.VolumeRamp
 import fr.reveil.app.model.Alarm
@@ -97,6 +98,9 @@ class AlarmService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     private var restoreAlarmVolume: Int? = null
     private var musicTakeover = false
+    private var music: MusicPlayback? = null
+    private var musicSilentSince = 0L
+    private var restoreMusicVolume: Int? = null
     private var playTries = 0
     private var lastPlayTry = 0L
 
@@ -175,6 +179,7 @@ class AlarmService : Service() {
             vibrationOnlyFallback = true
         }
         updateVibration(VolumeRamp.level(alarm, 0))
+        if (musicOn && alarm.musicAtRing) startMusic()
         handler.post(tick)
         scheduleAutoStop()
         if (id == AlarmScheduler.SW_RING_ID) handler.postDelayed({ dismiss() }, 8_000)
@@ -327,25 +332,67 @@ class AlarmService : Service() {
                     }
                 }
             }
-            if (musicOn && alarm.musicAtRing && !musicTakeover) checkMusic(SystemClock.elapsedRealtime() - startedAt)
+            if (music != null) checkMusic(SystemClock.elapsedRealtime() - startedAt, level)
             if (alarm.vibration == VibrationMode.SYNC && !musicTakeover) updateVibration(level)
             handler.postDelayed(this, TICK_MS)
         }
     }
 
-    /** Mode « playlist dès la sonnerie » : dès que la musique joue, on coupe notre sonnerie de secours. */
-    private fun checkMusic(elapsed: Long) {
+    /** Mode « playlist dès la sonnerie » : la sonnerie du téléphone continue jusqu'à ce que la musique sorte vraiment. */
+    private fun startMusic() {
+        val url = alarm.musicAppUrl?.trim() ?: return
+        // Libère le focus audio : sinon l'application musicale peut se voir refuser la lecture.
+        focusRequest?.let { runCatching { getSystemService(AudioManager::class.java).abandonAudioFocusRequest(it) } }
+        focusRequest = null
+        music = MusicPlayback(this, url) { EventLog.add(this, "Playlist : $it") }.also { it.start() }
+    }
+
+    private fun checkMusic(elapsed: Long, level: Float) {
+        val m = music ?: return
         val am = getSystemService(AudioManager::class.java)
-        if (elapsed > 3_000 && am.isMusicActive) {
-            musicTakeover = true
-            releasePlayer()
-            runCatching { vibrator?.cancel() }
+        val playing = am.isMusicActive
+        if (!musicTakeover) {
+            // En « Ne pas déranger », le son des médias peut être coupé : la sonnerie du téléphone reste.
+            val dndOff = getSystemService(NotificationManager::class.java).currentInterruptionFilter ==
+                NotificationManager.INTERRUPTION_FILTER_ALL
+            if (elapsed > 3_000 && playing && dndOff) {
+                musicTakeover = true
+                musicSilentSince = 0L
+                releasePlayer()
+                runCatching { vibrator?.cancel() }
+                EventLog.add(this, "Playlist : la musique a pris le relais de la sonnerie")
+            } else if (elapsed > 6_000 && elapsed - lastPlayTry > 5_000 && playTries < 4) {
+                lastPlayTry = elapsed
+                playTries++
+                m.nudge()
+            }
             return
         }
-        if (elapsed > 5_000 && elapsed - lastPlayTry > 4_000 && playTries < 4) {
-            lastPlayTry = elapsed
-            playTries++
-            MusicLauncher.requestPlay(this)
+        if (playing) {
+            musicSilentSince = 0L
+            setMusicVolume(level)
+        } else if (musicSilentSince == 0L) {
+            musicSilentSince = elapsed
+        } else if (elapsed - musicSilentSince > 6_000) {
+            // Musique coupée (réseau, publicité, erreur) : la sonnerie reprend, le réveil ne reste jamais muet.
+            musicTakeover = false
+            musicSilentSince = 0L
+            EventLog.add(this, "Playlist : musique arrêtée, retour à la sonnerie")
+            candidateIndex = 0
+            playCurrentCandidate()
+            vibrationStep = -1
+            updateVibration(level)
+        }
+    }
+
+    /** Le volume « Médias » suit la montée du volume de l'alarme (jamais 0) ; restauré à l'arrêt. */
+    private fun setMusicVolume(level: Float) {
+        val am = getSystemService(AudioManager::class.java)
+        runCatching {
+            if (restoreMusicVolume == null) restoreMusicVolume = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val target = (level * max).roundToInt().coerceIn(1, max)
+            if (am.getStreamVolume(AudioManager.STREAM_MUSIC) != target) am.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
         }
     }
 
@@ -397,8 +444,13 @@ class AlarmService : Service() {
 
     private fun stopRinging() {
         handler.removeCallbacksAndMessages(null)
-        if (musicTakeover) MusicLauncher.requestPause(this)
+        if (musicTakeover) music?.pause()
+        music?.release()
+        music = null
         musicTakeover = false
+        musicSilentSince = 0L
+        restoreMusicVolume?.let { v -> runCatching { getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_MUSIC, v, 0) } }
+        restoreMusicVolume = null
         playTries = 0
         lastPlayTry = 0L
         releasePlayer()

@@ -1,5 +1,6 @@
 package fr.reveil.app.alarm
 
+import fr.reveil.app.ui.theme.SquircleShape
 import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -80,7 +80,6 @@ import java.time.format.DateTimeFormatter
 /** Écran de réveil plein écran, affiché par-dessus l'écran verrouillé. Volontairement sans animation. */
 class AlarmActivity : ComponentActivity() {
     private val keepOpen = mutableStateOf(false)
-    private var musicLaunched = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -94,14 +93,6 @@ class AlarmActivity : ComponentActivity() {
                 val st by AlarmService.state.collectAsStateWithLifecycle()
                 val waiting by keepOpen
                 LaunchedEffect(st, waiting) { if (st == null && !waiting) finish() }
-                LaunchedEffect(st?.alarmId) {
-                    val s = st
-                    val url = s?.musicUrl?.trim()
-                    if (s != null && s.musicAtRing && !url.isNullOrEmpty() && !musicLaunched) {
-                        musicLaunched = true
-                        MusicLauncher.launch(this@AlarmActivity, url)
-                    }
-                }
                 BackHandler { /* l'alarme doit être arrêtée explicitement */ }
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     st?.let { s ->
@@ -174,7 +165,7 @@ private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.height(28.dp))
-            Surface(shape = RoundedCornerShape(50), color = white.copy(alpha = 0.10f)) {
+            Surface(shape = SquircleShape(12.dp), color = white.copy(alpha = 0.10f)) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Notifications, null, tint = Pink, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -195,7 +186,7 @@ private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model
                 Button(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSnooze() },
                     modifier = Modifier.fillMaxWidth().height(92.dp),
-                    shape = RoundedCornerShape(30.dp),
+                    shape = SquircleShape(28.dp),
                     border = BorderStroke(1.5.dp, white.copy(alpha = 0.45f)),
                     colors = ButtonDefaults.buttonColors(containerColor = white.copy(alpha = 0.12f), contentColor = white),
                 ) {
@@ -213,7 +204,7 @@ private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model
             Button(
                 onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onStop() },
                 modifier = Modifier.fillMaxWidth().height(if (state.canSnooze) 84.dp else 120.dp),
-                shape = RoundedCornerShape(30.dp),
+                shape = SquircleShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = white),
             ) { Text(if (state.isTimer) "ARRÊTER" else "ARRÊTER LE RÉVEIL", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(28.dp))

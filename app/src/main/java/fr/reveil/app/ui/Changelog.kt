@@ -4,6 +4,13 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.8", "12 déc. 2026", listOf(
+            "Playlist YouTube Music / ReVanced comme sonnerie : connexion directe au lecteur (sans écran déverrouillé quand l'application l'accepte), puis lien en secours.",
+            "La sonnerie du téléphone se coupe seulement quand la musique sort vraiment, et reprend si la musique s'arrête (réseau, erreur).",
+            "Le volume Médias suit la montée du volume de l'alarme pendant la playlist, puis revient à sa valeur.",
+            "« Tester comme au réveil » suit exactement le chemin de la sonnerie et dit ce qui a fonctionné.",
+            "Nouvelle identité squircle : cartes, boutons, champs, dialogues et widget aux coins superelliptiques.",
+        )),
         Entry("1.7", "10 déc. 2026", listOf(
             "Couleur du fond de l'application au choix (pastilles, créateur de couleur, couleurs enregistrées) et fond « Perso » pour l'écran de réveil.",
             "L'APK s'appelle Horloge-<version>-debug.apk (le numéro de version est dans le nom).",
