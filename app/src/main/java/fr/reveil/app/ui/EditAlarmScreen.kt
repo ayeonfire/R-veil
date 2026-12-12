@@ -402,7 +402,7 @@ private fun PlaylistEditor(a: Alarm, onChange: (Alarm) -> Unit) {
     }) { Text("Tester comme au réveil (16 s)") }
     ToggleRow(
         "Lancer la playlist dès la sonnerie", a.musicAtRing,
-        subtitle = if (a.musicAtRing) "La sonnerie du téléphone démarre d'abord, se coupe dès que la musique joue et reprend si elle s'arrête."
+        subtitle = if (a.musicAtRing) "Le téléphone vibre et laisse 8 s à la playlist ; sans musique, la sonnerie du téléphone démarre, et elle reprend si la musique s'arrête."
         else "Sinon la playlist s'ouvre après « Arrêter le réveil ».",
     ) { onChange(a.copy(musicAtRing = it)) }
     Text(

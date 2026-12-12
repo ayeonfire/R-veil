@@ -67,6 +67,8 @@ class AlarmService : Service() {
         private const val EXTRA_COUNT = "count"
         private const val EXTRA_PREVIEW = "preview"
         private const val TICK_MS = 200L
+        /** Délai laissé à la playlist avant que la sonnerie du téléphone démarre (la vibration, elle, démarre tout de suite). */
+        private const val MUSIC_GRACE_MS = 8_000L
 
         val state = MutableStateFlow<RingState?>(null)
 
@@ -244,8 +246,21 @@ class AlarmService : Service() {
         requestFocus()
         candidates = buildCandidates()
         candidateIndex = 0
-        playCurrentCandidate()
+        if (musicOn && alarm.musicAtRing && dndOff()) handler.postDelayed(ringIfNoMusic, MUSIC_GRACE_MS)
+        else playCurrentCandidate()
     }
+
+    /** Filet de sécurité du mode playlist : sans musique après le délai, la sonnerie démarre. */
+    private val ringIfNoMusic = Runnable {
+        if (state.value != null && !musicTakeover && player == null) {
+            EventLog.add(this, "Playlist : pas de musique après ${MUSIC_GRACE_MS / 1000} s, sonnerie du téléphone")
+            playCurrentCandidate()
+        }
+    }
+
+    /** En « Ne pas déranger », le son des médias peut être coupé : la sonnerie du téléphone ne doit pas attendre. */
+    private fun dndOff() = getSystemService(NotificationManager::class.java).currentInterruptionFilter ==
+        NotificationManager.INTERRUPTION_FILTER_ALL
 
     private fun buildCandidates(): List<Uri> = AlarmSounds.candidates(this, alarm.sound, alarm.soundUri)
 
@@ -352,10 +367,7 @@ class AlarmService : Service() {
         val am = getSystemService(AudioManager::class.java)
         val playing = am.isMusicActive
         if (!musicTakeover) {
-            // En « Ne pas déranger », le son des médias peut être coupé : la sonnerie du téléphone reste.
-            val dndOff = getSystemService(NotificationManager::class.java).currentInterruptionFilter ==
-                NotificationManager.INTERRUPTION_FILTER_ALL
-            if (elapsed > 3_000 && playing && dndOff) {
+            if (elapsed > 1_000 && playing && dndOff()) {
                 musicTakeover = true
                 musicSilentSince = 0L
                 releasePlayer()

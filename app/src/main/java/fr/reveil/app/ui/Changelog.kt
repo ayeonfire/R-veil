@@ -4,6 +4,10 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.10", "12 déc. 2026", listOf(
+            "Playlist dès la sonnerie : plus de carillon avant la musique. Le téléphone vibre et laisse 8 s à la playlist ; sans musique, la sonnerie démarre.",
+            "En « Ne pas déranger », la sonnerie démarre tout de suite comme avant.",
+        )),
         Entry("1.9", "12 déc. 2026", listOf(
             "Playlist : le réveil attend que YouTube Music ait fini de charger au lieu d'ouvrir aussi le lien (les deux demandes coupaient la lecture).",
             "Playlist : un changement de titre a jusqu'à 20 s avant que la sonnerie reprenne ; le journal indique ce que joue YouTube Music.",
