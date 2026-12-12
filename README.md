@@ -24,6 +24,12 @@ Alternative : Android Studio (Ladybug ou plus récent) → Open → dossier du p
 5. Premier test : Paramètres › **Faire sonner dans 1 minute**, verrouillez l'écran, attendez. Puis testez une vraie alarme
    à +2 minutes, et enfin après un redémarrage du téléphone.
 
+## Mettre à jour depuis le téléphone
+Chaque compilation réussie sur `main` publie `Horloge.apk` dans **Releases** sur GitHub. Dans l'application :
+Paramètres › **Version et mise à jour** › *Télécharger la dernière version* ; le navigateur télécharge l'APK,
+touchez-le pour l'installer par-dessus (alarmes conservées). Le dépôt doit rester public pour que ce lien marche
+sans connexion à GitHub.
+
 ## Journal des modifications
 Voir Paramètres > Journal des modifications dans l’application.
 

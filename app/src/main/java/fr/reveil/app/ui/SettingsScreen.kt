@@ -69,6 +69,8 @@ import fr.reveil.app.model.AppData
 import fr.reveil.app.model.HolidayRegion
 import fr.reveil.app.model.ThemeMode
 
+private const val UPDATE_URL = "https://github.com/ayeonfire/R-veil/releases/latest/download/Horloge.apk"
+
 @Composable
 fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagnostic: () -> Unit) {
     val ctx = LocalContext.current
@@ -170,7 +172,17 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                 OutlinedButton(shape = ButtonShape, onClick = { showLog = true }) { Text("Journal des sonneries") }
                 Text("Le journal des sonneries indique, pour chaque alarme, si elle a sonné, été ignorée (agenda), relancée ou arrêtée : utile si une alarme n'a pas sonné.", style = MaterialTheme.typography.bodySmall)
             }
-            Group("À propos") { Text("Réveil ${BuildConfig.VERSION_NAME} · données stockées uniquement sur ce téléphone") }
+            Group("Version et mise à jour") {
+                Text("Horloge ${BuildConfig.VERSION_NAME} · données stockées uniquement sur ce téléphone")
+                Button(shape = ButtonShape, onClick = {
+                    // L'appli n'a pas accès à Internet : c'est le navigateur qui télécharge l'APK.
+                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(UPDATE_URL))) }
+                        .onFailure { message = "Aucun navigateur pour ouvrir le lien" }
+                }) { Text("Télécharger la dernière version (GitHub)") }
+                Text("Le navigateur télécharge Horloge.apk : touchez-le pour l'installer par-dessus, vos alarmes sont conservées. " +
+                    "La première fois, Android demande d'autoriser le navigateur à installer des applications.",
+                    style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
     if (showChangelog) AlertDialog(

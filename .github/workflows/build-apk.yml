@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # publication de la Release (lien de mise à jour de l'appli)
     steps:
       - uses: actions/checkout@v4
 
@@ -39,3 +41,14 @@ jobs:
         with:
           name: Rapport-tests
           path: app/build/reports/tests/
+
+      # Après les tests : l'appli ouvre releases/latest/download/Horloge.apk pour se mettre à jour.
+      - name: Publication de la version (GitHub Releases)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
+          V=$(basename "$APK" | sed -E 's/^Horloge-(.*)-debug\.apk$/\1/')
+          cp "$APK" Horloge.apk
+          gh release create "v$V" Horloge.apk --title "Horloge $V" --notes "Installer : touchez Horloge.apk depuis le téléphone." --latest

@@ -360,8 +360,8 @@ class AlarmService : Service() {
                 musicSilentSince = 0L
                 releasePlayer()
                 runCatching { vibrator?.cancel() }
-                EventLog.add(this, "Playlist : la musique a pris le relais de la sonnerie")
-            } else if (elapsed > 6_000 && elapsed - lastPlayTry > 5_000 && playTries < 4) {
+                EventLog.add(this, "Playlist : la musique a pris le relais de la sonnerie (${m.describe()})")
+            } else if (elapsed > 8_000 && elapsed - lastPlayTry > 5_000 && playTries < 4 && !m.busy) {
                 lastPlayTry = elapsed
                 playTries++
                 m.nudge()
@@ -373,11 +373,12 @@ class AlarmService : Service() {
             setMusicVolume(level)
         } else if (musicSilentSince == 0L) {
             musicSilentSince = elapsed
-        } else if (elapsed - musicSilentSince > 6_000) {
+        } else if (elapsed - musicSilentSince > if (m.busy) 20_000 else 6_000) {
             // Musique coupée (réseau, publicité, erreur) : la sonnerie reprend, le réveil ne reste jamais muet.
+            // Un chargement (changement de titre) a droit à 20 s avant de reprendre la sonnerie.
             musicTakeover = false
             musicSilentSince = 0L
-            EventLog.add(this, "Playlist : musique arrêtée, retour à la sonnerie")
+            EventLog.add(this, "Playlist : musique arrêtée (${m.describe()}), retour à la sonnerie")
             candidateIndex = 0
             playCurrentCandidate()
             vibrationStep = -1

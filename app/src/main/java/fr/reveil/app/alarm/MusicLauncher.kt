@@ -4,6 +4,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.media.browse.MediaBrowser
 import android.media.session.MediaController
+import android.media.session.PlaybackState
+import android.media.MediaMetadata
 import android.service.media.MediaBrowserService
 import android.os.Handler
 import android.os.Looper
@@ -138,6 +140,7 @@ class MusicPlayback(private val ctx: Context, private val url: String, private v
                 controller = c
                 log("Connexion directe acceptée par $pkg.")
                 runCatching { c.transportControls.playFromUri(Uri.parse(MusicLauncher.playbackUrl(url)), null) }
+                Handler(Looper.getMainLooper()).postDelayed({ log("Après la demande directe : ${describe()}") }, 4_000)
             }
             override fun onConnectionFailed() {
                 log("Connexion directe refusée par $pkg : ouverture du lien.")
@@ -149,8 +152,28 @@ class MusicPlayback(private val ctx: Context, private val url: String, private v
             .getOrElse { openLink(); null }
     }
 
+    /** true si l'application dit lire ou charger : il faut alors attendre, pas relancer (sinon la lecture se coupe). */
+    val busy: Boolean
+        get() = controller?.playbackState?.state in BUSY
+
+    /** État rapporté par l'application, pour le journal : « lecture · titre ». */
+    fun describe(): String {
+        val c = controller ?: return "pas de connexion directe"
+        val st = when (c.playbackState?.state) {
+            PlaybackState.STATE_PLAYING -> "lecture"
+            PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING -> "chargement"
+            PlaybackState.STATE_PAUSED -> "en pause"
+            PlaybackState.STATE_STOPPED, PlaybackState.STATE_NONE, null -> "arrêtée"
+            PlaybackState.STATE_ERROR -> "erreur (${c.playbackState?.errorMessage ?: "?"})"
+            else -> "état ${c.playbackState?.state}"
+        }
+        val title = c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        return if (title.isNullOrBlank()) st else "$st · $title"
+    }
+
     /** Relance si rien ne joue : d'abord le lien (si la connexion directe a ignoré la playlist), puis « Lecture ». */
     fun nudge() {
+        if (busy) return
         val c = controller
         when {
             !linkOpened -> openLink()
@@ -167,6 +190,13 @@ class MusicPlayback(private val ctx: Context, private val url: String, private v
         runCatching { browser?.disconnect() }
         browser = null
         controller = null
+    }
+
+    private companion object {
+        val BUSY = setOf(
+            PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING,
+            PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS, PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM,
+        )
     }
 
     private fun openLink() {

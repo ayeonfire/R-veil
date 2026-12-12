@@ -4,6 +4,11 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.9", "12 déc. 2026", listOf(
+            "Playlist : le réveil attend que YouTube Music ait fini de charger au lieu d'ouvrir aussi le lien (les deux demandes coupaient la lecture).",
+            "Playlist : un changement de titre a jusqu'à 20 s avant que la sonnerie reprenne ; le journal indique ce que joue YouTube Music.",
+            "Paramètres › Version et mise à jour : télécharge la dernière version publiée sur GitHub (Horloge.apk).",
+        )),
         Entry("1.8", "12 déc. 2026", listOf(
             "Playlist YouTube Music / ReVanced comme sonnerie : connexion directe au lecteur (sans écran déverrouillé quand l'application l'accepte), puis lien en secours.",
             "La sonnerie du téléphone se coupe seulement quand la musique sort vraiment, et reprend si la musique s'arrête (réseau, erreur).",
