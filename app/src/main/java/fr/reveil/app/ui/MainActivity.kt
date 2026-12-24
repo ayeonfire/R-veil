@@ -1,6 +1,7 @@
 package fr.reveil.app.ui
 
 import androidx.compose.ui.graphics.luminance
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -35,10 +36,23 @@ import fr.reveil.app.ui.theme.reduceMotion
 
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
+    /** Alarme à ouvrir, demandée par « Modifier » dans la notification du prochain réveil. */
+    private var openAlarm by mutableStateOf<Int?>(null)
+
+    private fun readIntent(i: Intent?) {
+        if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (i.hasExtra(EXTRA_EDIT)) openAlarm = i.getIntExtra(EXTRA_EDIT, 0)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readIntent(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) readIntent(intent)
         AlarmScheduler.rescheduleAll(this) // auto-réparation à chaque ouverture
         vm.refreshCalendar()
         if (fr.reveil.app.data.AutoBackup.isStale(this)) fr.reveil.app.data.AutoBackup.request(this)
@@ -53,15 +67,25 @@ class MainActivity : ComponentActivity() {
             }
             val reduce = remember { reduceMotion() }
             ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex, bgHex = data.settings.bgHex) {
-                CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data) }
+                CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data, openAlarm) { openAlarm = null } }
             }
         }
     }
+
+    companion object { const val EXTRA_EDIT = "editAlarm" }
 }
 
 @Composable
-private fun App(vm: MainViewModel, data: AppData) {
+private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, onOpened: () -> Unit) {
     var route by rememberSaveable { mutableStateOf("list") }
+    LaunchedEffect(openAlarm) {
+        if (openAlarm != null) {
+            // Une modification déjà en cours n'est jamais abandonnée sans confirmation.
+            val editing = route.startsWith("edit:") || route.startsWith("bulk:")
+            if (!editing && data.alarms.any { it.id == openAlarm }) route = "edit:$openAlarm"
+            onOpened()
+        }
+    }
     BackHandler(enabled = route != "list") { route = "list" }
     val reduce = LocalReduceMotion.current
     val bottom: @Composable () -> Unit = { ClockBottomBar(route) { route = it } }

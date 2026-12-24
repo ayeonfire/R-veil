@@ -19,6 +19,7 @@ object Notifications {
     const val ID_STOPWATCH = 1004
     const val CH_SUNRISE = "sunrise"
     const val ID_SUNRISE = 1005
+    const val ID_SKIPPED = 1006
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)

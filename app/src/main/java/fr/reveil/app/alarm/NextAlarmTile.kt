@@ -6,6 +6,7 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.RingTarget
 import fr.reveil.app.reveil
 import java.time.ZonedDateTime
 
@@ -36,7 +37,7 @@ class NextAlarmTile : TileService() {
                 AlertDialog.Builder(this)
                     .setTitle("Ignorer $what ?")
                     .setMessage("Seule cette sonnerie est sautée ; l'alarme reprend ensuite normalement.")
-                    .setPositiveButton("Ignorer") { _, _ -> AlarmSkip.skipUpcoming(this, n.alarmId, n.snoozed); refresh() }
+                    .setPositiveButton("Ignorer") { _, _ -> AlarmSkip.skipUpcoming(this, RingTarget(n.alarmId, n.snoozed, n.at.toInstant().toEpochMilli())); refresh() }
                     .setNegativeButton("Annuler", null)
                     .create(),
             )

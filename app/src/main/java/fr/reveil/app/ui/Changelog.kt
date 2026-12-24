@@ -4,6 +4,13 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.16", "24 déc. 2026", listOf(
+            "Notification du prochain réveil à déplier : « Ignorer », « + 15 min » (cette sonnerie seulement) et « Modifier ».",
+            "Après « Ignorer », une notification permet de rétablir le réveil jusqu'à son heure.",
+            "Écran verrouillé : ces boutons demandent d'abord le déverrouillage (Android 12 et plus).",
+            "Relances et sonneries décalées : déclencheur de secours, comme pour les alarmes.",
+            "« Ignorer » fonctionne aussi un jour forcé.",
+        )),
         Entry("1.15", "24 déc. 2026", listOf(
             "Un réveil « Une fois » sonne désormais même pendant vos congés et les absences de l'agenda.",
             "Alarme activée mais bloquée : la carte, l'écran de modification et le Diagnostic affichent « Ne sonnera pas » avec la raison.",

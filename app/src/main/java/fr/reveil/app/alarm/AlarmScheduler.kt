@@ -22,6 +22,10 @@ object AlarmScheduler {
     const val ACTION_TIMER = "fr.reveil.app.TIMER"
     const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
     const val ACTION_SKIP_NEXT = "fr.reveil.app.SKIP_NEXT"
+    const val ACTION_POSTPONE = "fr.reveil.app.POSTPONE"
+    const val ACTION_RESTORE = "fr.reveil.app.RESTORE"
+    const val ACTION_SNOOZE_BACKUP = "fr.reveil.app.SNOOZE_BACKUP"
+    private const val SNOOZE_BACKUP_OFFSET = 8_000_000
     const val ACTION_SUNRISE = "fr.reveil.app.SUNRISE"
     private const val SUNRISE_CODE = 7_000_000
     const val EXTRA_SKIP_SNOOZE = "skipSnooze"
@@ -138,12 +142,19 @@ object AlarmScheduler {
                 }?.let { setBackup(ctx, at + BACKUP_DELAY_MS, it) }
             }
             if (next == null) cancelGeneric(ctx, ACTION_BACKUP_FIRE, BACKUP_OFFSET + a.id)
-            if (data.snoozes.none { it.alarmId == a.id }) cancel(ctx, a.id, true)
+            if (data.snoozes.none { it.alarmId == a.id }) {
+                cancel(ctx, a.id, true)
+                cancelGeneric(ctx, ACTION_SNOOZE_BACKUP, SNOOZE_BACKUP_OFFSET + a.id)
+            }
         }
         for (s in data.snoozes) {
             val at = maxOf(s.triggerAtMillis, nowMs + 5_000)
             operation(ctx, s.alarmId, true, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_SNOOZE_COUNT, s.count) }
                 ?.let { setClock(ctx, at, it) }
+            // Même secours que l'alarme principale : une sonnerie décalée doit être aussi fiable.
+            generic(ctx, ACTION_SNOOZE_BACKUP, SNOOZE_BACKUP_OFFSET + s.alarmId, PendingIntent.FLAG_UPDATE_CURRENT) {
+                putExtra(EXTRA_ID, s.alarmId); putExtra(EXTRA_SNOOZE_COUNT, s.count)
+            }?.let { setBackup(ctx, at + BACKUP_DELAY_MS, it) }
         }
         rescheduleTimers(ctx, data, nowMs)
         rescheduleStopwatch(ctx, data, nowMs)
@@ -182,9 +193,7 @@ object AlarmScheduler {
     private fun scheduleRefresh(ctx: Context, data: AppData, now: ZonedDateTime) {
         val nextAt = NextOccurrence.nextOverall(data, now)?.at?.toInstant()?.toEpochMilli()
         val nowMs = System.currentTimeMillis()
-        val win = data.settings.skipWindowMinutes * 60_000L
-        // Deux moments où la notification change : 24 h avant (elle apparaît) et X min avant (le bouton « Ignorer » apparaît).
-        val at = listOfNotNull(nextAt?.minus(24 * 3600_000L), if (win > 0) nextAt?.minus(win) else null).filter { it > nowMs }.minOrNull()
+        val at = nextAt?.minus(24 * 3600_000L)?.takeIf { it > nowMs }
         if (at == null) { cancelGeneric(ctx, ACTION_REFRESH, REFRESH_CODE); return }
         generic(ctx, ACTION_REFRESH, REFRESH_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setBackup(ctx, at + 1_000, it) }
     }

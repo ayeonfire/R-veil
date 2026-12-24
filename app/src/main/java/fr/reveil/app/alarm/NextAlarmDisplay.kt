@@ -9,6 +9,8 @@ import androidx.core.app.NotificationCompat
 import fr.reveil.app.R
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.RingTarget
+import fr.reveil.app.domain.isPostponed
 import fr.reveil.app.model.AppData
 import fr.reveil.app.reveil
 import fr.reveil.app.ui.MainActivity
@@ -37,7 +39,7 @@ object NextAlarmDisplay {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val detail = listOf(
-            Format.dayLabel(next.at.toLocalDate()), next.label, if (next.snoozed) "relance" else "",
+            Format.dayLabel(next.at.toLocalDate()), next.label, if (!next.snoozed) "" else if (data.isPostponed(next.alarmId)) "décalé" else "relance",
         ).filter { it.isNotBlank() }.joinToString(" · ")
         val b = NotificationCompat.Builder(ctx, Notifications.CH_NEXT2)
             .setSmallIcon(R.drawable.ic_stat_alarm)
@@ -53,18 +55,25 @@ object NextAlarmDisplay {
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
-        // Bouton « Ignorer » : seulement quand le réveil (ou la relance) est proche.
-        val win = data.settings.skipWindowMinutes
-        val remainingMs = next.at.toInstant().toEpochMilli() - System.currentTimeMillis()
-        if (win > 0 && remainingMs <= win * 60_000L) {
-            val skip = PendingIntent.getBroadcast(
-                ctx, 21,
-                Intent(ctx, AlarmReceiver::class.java).setAction(AlarmScheduler.ACTION_SKIP_NEXT)
-                    .putExtra(AlarmScheduler.EXTRA_ID, next.alarmId).putExtra(AlarmScheduler.EXTRA_SKIP_SNOOZE, next.snoozed),
+        // Boutons visibles en dépliant la notification. Écran verrouillé : Android demande d'abord de déverrouiller (toucher accidentel).
+        val t = RingTarget(next.alarmId, next.snoozed, next.at.toInstant().toEpochMilli())
+        fun action(title: String, pi: PendingIntent) =
+            b.addAction(NotificationCompat.Action.Builder(0, title, pi).setAuthenticationRequired(true).build())
+        action("Ignorer", broadcast(ctx, 21, AlarmScheduler.ACTION_SKIP_NEXT, t))
+        action("+ ${AlarmSkip.POSTPONE_MINUTES} min", broadcast(ctx, 22, AlarmScheduler.ACTION_POSTPONE, t))
+        if (data.alarms.any { it.id == next.alarmId }) action(
+            "Modifier",
+            PendingIntent.getActivity(
+                ctx, 23, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_EDIT, next.alarmId),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            b.addAction(0, if (next.snoozed) "Ignorer la relance" else "Ignorer cette alarme", skip)
-        }
+            ),
+        )
         nm.notify(Notifications.ID_NEXT, b.build())
     }
+
+    fun broadcast(ctx: Context, code: Int, action: String, t: RingTarget, extras: Intent.() -> Unit = {}): PendingIntent =
+        PendingIntent.getBroadcast(
+            ctx, code, AlarmSkip.put(Intent(ctx, AlarmReceiver::class.java).setAction(action), t).apply(extras),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
 }

@@ -17,6 +17,7 @@ import fr.reveil.app.domain.resolved
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.AppSettings
+import fr.reveil.app.domain.SKIP_ONCE_LABEL
 import fr.reveil.app.model.DayMark
 import fr.reveil.app.model.Profile
 import fr.reveil.app.alarm.StopwatchOps
@@ -268,7 +269,5 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 }
 
 fun nextDateFor(minuteOfDay: Int): LocalDate = OnceDate.next(minuteOfDay)
-
-const val SKIP_ONCE_LABEL = "Sautée une fois"
 
 enum class BulkAction { ENABLE, DISABLE, DUPLICATE, DELETE }

@@ -158,8 +158,6 @@ data class AppSettings(
     val swSignalRepeat: Boolean = false,
     /** Couleurs d'accent personnalisées enregistrées (#RRGGBB). */
     val savedColors: List<String> = emptyList(),
-    /** Le bouton « Ignorer » de la notification apparaît si le réveil est dans moins de X min (0 = jamais). */
-    val skipWindowMinutes: Int = 15,
     /** Couleur de fond de l'application (#RRGGBB) ; vide = automatique selon le thème. */
     val bgHex: String = "",
     /** Couleur du fond de l'écran de réveil quand le fond « Perso » est choisi. */

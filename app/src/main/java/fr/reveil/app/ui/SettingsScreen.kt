@@ -138,8 +138,7 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,
                     subtitle = "Visible aussi écran verrouillé, avec compte à rebours système") { v -> vm.updateSettings { it.copy(showNextAlarm24h = v) } }
-                LabeledSlider("Bouton « Ignorer » si le réveil est dans moins de (0 = jamais)", s.skipWindowMinutes, 0..60, " min") { m -> vm.updateSettings { it.copy(skipWindowMinutes = m) } }
-                Text("« Ignorer » saute uniquement cette sonnerie (ou cette relance) ; l'alarme reprend à sa prochaine occurrence.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Dépliez-la pour ignorer, décaler de 15 min ou modifier le réveil. « Ignorer » et « + 15 min » ne touchent que cette sonnerie.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             BedtimeGroup(data, vm)
             CalendarGroup(data, vm)

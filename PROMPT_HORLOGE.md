@@ -86,7 +86,7 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - **Profils** : groupes d'alarmes appliqués d'un coup (active les membres, désactive les autres).
 - **Notification du chronomètre** (compteur système, boutons Pause/Tour/Reprendre/Réinitialiser).
 - Règle de mise en page : tout ensemble d'éléments de largeur variable (pastilles, couleurs) utilise `FlowRow`.
-- **Bouton « Ignorer » dans la notification du prochain réveil** : visible quand l'alarme ou la relance est dans moins de X min (15 par défaut, réglable, 0 = jamais). Il saute uniquement cette sonnerie (exception « sautée une fois » ; une alarme « une fois » est désactivée ; une relance est annulée). Pour que le bouton apparaisse à temps, programmer un rafraîchissement exact à T−24 h et à T−X min.
+- **Bouton « Ignorer » dans la notification du prochain réveil** : visible quand l'alarme ou la relance est dans moins de X min (remplacé en 1.16 : toujours présent en dépliant). Il saute uniquement cette sonnerie (exception « sautée une fois » ; une alarme « une fois » est désactivée ; une relance est annulée). Pour que le bouton apparaisse à temps, programmer un rafraîchissement exact à T−24 h et à T−X min.
 
 ## 12. Ajouts de la version 1.7
 - **Nom de l'APK** : `base { archivesName.set("Horloge-<version>") }` avec `appVersion = "1.x.$GITHUB_RUN_NUMBER"` défini en tête de `app/build.gradle.kts` → `Horloge-1.7.N-debug.apk` (le suffixe `-debug` est ajouté par Android ; ne pas utiliser d'API interne d'AGP pour le retirer, risque d'échec de compilation).
@@ -148,6 +148,10 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 ### Ajouts 1.15
 - **« Une fois » et congés** : une alarme « une fois » ignore les « ne pas sonner » généraux (congés, agenda, exceptions pour toutes les alarmes). Une exception qui la vise elle seule et son option « fériés exclus » restent respectées.
 - **Alarme activée mais bloquée** : « Ne sonnera pas : <raison> » sur la carte, dans l'écran de modification et dans le Diagnostic (`NextOccurrence.blockedReason`, testé).
+
+### Ajouts 1.16
+- **Notification du prochain réveil dépliable** : « Ignorer », « + 15 min », « Modifier », toujours présents (le réglage « moins de X min » est supprimé). Déverrouillage exigé (`setAuthenticationRequired`, Android 12+) et « Rétablir » après « Ignorer ». Chaque bouton porte l'heure visée : un bouton périmé ou touché deux fois ne fait rien (`domain/UpcomingActions.kt`, testé).
+- **Sonnerie décalée** : « une fois » → heure modifiée ; autres modes → occurrence sautée + `Snooze` n° 0. Les relances ont leur déclencheur de secours à +45 s (`ACTION_SNOOZE_BACKUP`).
 
 ### Sauvegarde dans le cloud (retenu en 1.13)
 - Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».

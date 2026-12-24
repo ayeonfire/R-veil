@@ -491,6 +491,13 @@ private fun AlarmCard(
                 if (tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tags.forEach { Tag(it) }
                 }
+                data.snoozes.firstOrNull { it.alarmId == a.id && it.triggerAtMillis > now.toInstant().toEpochMilli() }?.let { s ->
+                    val at = Instant.ofEpochMilli(s.triggerAtMillis).atZone(now.zone)
+                    Text(
+                        (if (s.count == 0) "Décalé : sonnera " else "Relance : sonnera ") + "${Format.dayLabel(at.toLocalDate())} à ${Format.time(at)}",
+                        style = MaterialTheme.typography.labelLarge, color = cs.secondary,
+                    )
+                }
                 if (a.enabled && next != null) Text(
                     "Prochain : ${Format.dayLabel(next.toLocalDate())} à ${Format.time(next)} · dans ${Format.remaining(now, next).removePrefix("Dans ")}",
                     style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,

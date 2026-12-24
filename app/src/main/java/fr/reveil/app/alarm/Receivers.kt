@@ -22,10 +22,11 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         if (intent.action == AlarmScheduler.ACTION_REFRESH) { AlarmScheduler.rescheduleAll(context); return } // met à jour la notification et programme le prochain rafraîchissement
         if (intent.action == AlarmScheduler.ACTION_SKIP_NEXT) {
-            val skipId = intent.getIntExtra(AlarmScheduler.EXTRA_ID, Int.MIN_VALUE)
-            if (skipId != Int.MIN_VALUE) AlarmSkip.skipUpcoming(context, skipId, intent.getBooleanExtra(AlarmScheduler.EXTRA_SKIP_SNOOZE, false))
+            AlarmSkip.target(intent)?.let { AlarmSkip.skipUpcoming(context, it) }
             return
         }
+        if (intent.action == AlarmScheduler.ACTION_POSTPONE) { AlarmSkip.target(intent)?.let { AlarmSkip.postpone(context, it) }; return }
+        if (intent.action == AlarmScheduler.ACTION_RESTORE) { AlarmSkip.restore(context, intent); return }
         when (intent.action) {
             AlarmScheduler.ACTION_SW_TOGGLE -> { StopwatchOps.toggle(context); return }
             AlarmScheduler.ACTION_SW_LAP -> { StopwatchOps.lap(context); return }
@@ -67,10 +68,13 @@ class AlarmReceiver : BroadcastReceiver() {
                 }
                 AlarmScheduler.rescheduleAll(context)
             }
-            AlarmScheduler.ACTION_SNOOZE_FIRE -> {
+            AlarmScheduler.ACTION_SNOOZE_FIRE, AlarmScheduler.ACTION_SNOOZE_BACKUP -> {
+                // Secours : rien à faire si la relance a déjà sonné (elle est alors retirée des données) ou a été repoussée.
+                if (intent.action == AlarmScheduler.ACTION_SNOOZE_BACKUP &&
+                    store.data.value.snoozes.none { it.alarmId == id && it.triggerAtMillis <= System.currentTimeMillis() }) return
                 val count = intent.getIntExtra(AlarmScheduler.EXTRA_SNOOZE_COUNT, 1)
                 AlarmService.start(context, id, count)
-                EventLog.add(context, "Relance qui sonne (n°$count)")
+                EventLog.add(context, if (count == 0) "Sonnerie décalée qui sonne" else "Relance qui sonne (n°$count)")
                 store.update { d -> d.copy(snoozes = d.snoozes.filter { it.alarmId != id }) }
                 AlarmScheduler.rescheduleAll(context)
             }
