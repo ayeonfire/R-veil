@@ -112,7 +112,7 @@ fun ColorPickerBlock(
         Text("Luminosité", style = MaterialTheme.typography.labelMedium)
         Slider(value = v, onValueChange = { v = it }, valueRange = 0f..1f)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(shape = ButtonShape, onClick = { onPick(mineHex) }) { Text("Utiliser") }
+            AccentButton(onClick = { onPick(mineHex) }) { Text("Utiliser") }
             OutlinedButton(shape = ButtonShape, onClick = { onSave(mineHex) }) { Text("Enregistrer cette couleur") }
         }
     }
@@ -202,7 +202,7 @@ private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, 
                     RingTheme.entries.forEach { r -> FilterChip(selected = r == t, onClick = { t = r }, label = { Text(ringThemeLabel(r)) }) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(shape = ButtonShape, onClick = { vm.updateSettings { it.copy(ringTheme = t) }; onClose() }) { Text("Choisir ce fond") }
+                    AccentButton(onClick = { vm.updateSettings { it.copy(ringTheme = t) }; onClose() }) { Text("Choisir ce fond") }
                     TextButton(onClick = onClose) { Text("Fermer", color = Color.White) }
                 }
             }

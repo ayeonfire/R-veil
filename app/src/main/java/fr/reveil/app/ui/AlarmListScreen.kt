@@ -2,6 +2,11 @@
 
 package fr.reveil.app.ui
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.Canvas
@@ -233,7 +238,7 @@ fun AlarmListScreen(
             if (data.alarms.isEmpty()) item(key = "empty") { EmptyState(onAdd) }
             else if (!selecting) item(key = "hint") {
                 Column {
-                    Text("ALARMES · ${data.alarms.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+                    Text("ALARMES · ${data.alarms.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.accentText)
                     Text("Appui long sur une alarme : sélection multiple, suppression…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -248,7 +253,7 @@ fun AlarmListScreen(
                 )
             }
             if (showProfilesRow) item(key = "profiles") { Column {
-                Text("PROFILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                Text("PROFILS", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.accentText, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 val enabledIds = data.alarms.filter { it.enabled }.map { it.id }.toSet()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     data.profiles.forEach { p ->
@@ -456,6 +461,8 @@ private fun AlarmCard(
     )
     val shownTime = if (a.mode == ScheduleMode.EVEN_ODD) next?.let { Format.time(it) } ?: "--:--" else Format.minutes(a.minuteOfDay)
     val tags = buildList {
+        if (a.mode == ScheduleMode.EVEN_ODD) add("semaines paires / impaires")
+        if (a.mode == ScheduleMode.WEEKLY && a.everyOtherWeek) add("1 semaine sur 2")
         if (a.skipHolidays) add("fériés exclus")
         when (a.sound) {
             SoundSource.FILE -> add(if (a.clipStartMs > 0 || a.clipEndMs > 0) "extrait musical" else "musique")
@@ -478,9 +485,10 @@ private fun AlarmCard(
                 }
                 Column(Modifier.weight(1f).alpha(if (a.enabled) 1f else 0.5f)) {
                     Text(shownTime, style = MaterialTheme.typography.displayMedium)
-                    if (a.label.isNotBlank()) Text(a.label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    if (a.label.isNotBlank()) Text(a.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!selecting) Switch(
+                    modifier = Modifier.semantics { contentDescription = "Réveil ${a.label.ifBlank { shownTime }}" },
                     checked = a.enabled,
                     onCheckedChange = { if (!reduce) pulse = true; onToggle(it) },
                     colors = SwitchDefaults.colors(checkedTrackColor = cs.secondary),
@@ -495,7 +503,7 @@ private fun AlarmCard(
                     val at = Instant.ofEpochMilli(s.triggerAtMillis).atZone(now.zone)
                     Text(
                         (if (s.count == 0) "Décalé : sonnera " else "Relance : sonnera ") + "${Format.dayLabel(at.toLocalDate())} à ${Format.time(at)}",
-                        style = MaterialTheme.typography.labelLarge, color = cs.secondary,
+                        style = MaterialTheme.typography.labelLarge, color = cs.accentText,
                     )
                 }
                 if (a.enabled && next != null) Text(
@@ -518,16 +526,20 @@ private fun AlarmCard(
 @Composable
 private fun ScheduleChips(a: Alarm) {
     when (a.mode) {
-        ScheduleMode.WEEKLY -> DayPills(a.weekDays, if (a.everyOtherWeek) "1 semaine sur 2" else null)
-        ScheduleMode.EVEN_ODD -> DayPills((a.evenWeek + a.oddWeek).map { it.day }.toSet(), "paire / impaire")
+        ScheduleMode.WEEKLY -> DayPills(a.weekDays)
+        ScheduleMode.EVEN_ODD -> DayPills((a.evenWeek + a.oddWeek).map { it.day }.toSet())
         else -> Text(scheduleSummary(a), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun DayPills(days: Set<Int>, note: String?) {
+private fun DayPills(days: Set<Int>) {
     val cs = MaterialTheme.colorScheme
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(
+        // Lecteur d'écran : les jours en toutes lettres, pas sept initiales.
+        Modifier.clearAndSetSemantics { contentDescription = days.sorted().joinToString(", ") { dayName(it) } },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         listOf("L", "M", "M", "J", "V", "S", "D").forEachIndexed { i, l ->
             val on = (i + 1) in days
             Box(
@@ -535,10 +547,6 @@ private fun DayPills(days: Set<Int>, note: String?) {
                     .border(1.dp, if (on) cs.secondary else cs.outlineVariant, CircleShape),
                 contentAlignment = Alignment.Center,
             ) { Text(l, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = if (on) cs.onSecondary else cs.onSurfaceVariant) }
-        }
-        if (note != null) {
-            Spacer(Modifier.width(6.dp))
-            Text(note, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
         }
     }
 }
@@ -571,6 +579,6 @@ private fun EmptyState(onAdd: () -> Unit) {
             "Créez votre premier réveil en quelques secondes.", style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
-        Button(shape = ButtonShape, onClick = onAdd) { Text("Créer un réveil") }
+        AccentButton(onClick = onAdd) { Text("Créer un réveil") }
     }
 }

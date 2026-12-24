@@ -31,9 +31,9 @@ object Format {
         return buildString {
             append("Dans ")
             if (d > 0) append("$d j ")
-            if (d > 0 || h > 0) append("$h h ")
-            append("$m min")
-        }
+            if (h > 0) append("$h h ")
+            if (d == 0L) append("$m min") // au-delà d'un jour, les minutes n'apportent rien
+        }.trim()
     }
 
     fun days(set: Set<Int>): String = when (set) {

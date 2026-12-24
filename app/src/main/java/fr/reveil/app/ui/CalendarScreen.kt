@@ -2,6 +2,13 @@
 
 package fr.reveil.app.ui
 
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.material.icons.filled.Notifications
+import fr.reveil.app.ui.theme.shapeTint
+import fr.reveil.app.ui.theme.textTint
+import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.BorderStroke
@@ -83,10 +90,10 @@ private enum class Dot(val label: String) {
 
 @Composable
 private fun Dot.color(): Color = when (this) {
-    Dot.HOLIDAY -> MaterialTheme.colorScheme.tertiary
-    Dot.LEAVE -> SoftRed
-    Dot.FORCE -> SoftGreen
-    Dot.AGENDA -> MaterialTheme.colorScheme.secondary
+    Dot.HOLIDAY -> MaterialTheme.colorScheme.shapeTint(MaterialTheme.colorScheme.tertiary)
+    Dot.LEAVE -> MaterialTheme.colorScheme.shapeTint(SoftRed)
+    Dot.FORCE -> MaterialTheme.colorScheme.shapeTint(SoftGreen)
+    Dot.AGENDA -> MaterialTheme.colorScheme.shapeTint(MaterialTheme.colorScheme.secondary)
     Dot.RING -> MaterialTheme.colorScheme.onSurface
 }
 
@@ -242,13 +249,18 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                                 Format.dayLabel(f).replaceFirstChar { it.uppercase() } + " · semaine ${info.week} (${if (info.week % 2 == 0) "paire" else "impaire"})",
                                 fontWeight = FontWeight.SemiBold,
                             )
-                            info.holiday?.let { Text("Férié : $it", color = MaterialTheme.colorScheme.tertiary) }
-                            if (info.markLeave) Text("Congé : les alarmes ne sonnent pas, sauf « Une fois » (touchez le jour pour retirer)", color = SoftRed)
-                            if (info.markForce) Text("Jour forcé : les alarmes sonnent (touchez le jour pour retirer)", color = SoftGreen)
-                            info.labels.forEach { Text("Exception avancée : $it (à modifier dans « Exceptions avancées » ci-dessous)", color = MaterialTheme.colorScheme.secondary) }
-                            info.agenda.forEach { Text("Agenda : $it", color = MaterialTheme.colorScheme.secondary) }
+                            info.holiday?.let { Text("Férié : $it", color = MaterialTheme.colorScheme.textTint(MaterialTheme.colorScheme.tertiary)) }
+                            if (info.markLeave) Text("Congé : les alarmes ne sonnent pas, sauf « Une fois » (touchez le jour pour retirer)", color = MaterialTheme.colorScheme.textTint(SoftRed))
+                            if (info.markForce) Text("Jour forcé : les alarmes sonnent (touchez le jour pour retirer)", color = MaterialTheme.colorScheme.textTint(SoftGreen))
+                            info.labels.forEach { Text("Exception avancée : $it (à modifier dans « Exceptions avancées » ci-dessous)", color = MaterialTheme.colorScheme.accentText) }
+                            info.agenda.forEach { Text("Agenda : $it", color = MaterialTheme.colorScheme.accentText) }
                             if (info.rings.isEmpty()) Text("Aucune alarme ce jour-là", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            info.rings.forEach { Text("⏰ $it") }
+                            info.rings.forEach {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Default.Notifications, null, Modifier.size(18.dp), tint = Dot.AGENDA.color())
+                                    Text(it)
+                                }
+                            }
                         }
                     }
                 }
@@ -287,21 +299,30 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
 private fun MarksSummary(data: AppData, vm: MainViewModel) {
     val leave = data.marks.filter { it.kind == ExceptionKind.SKIP }.map { LocalDate.parse(it.date) }
     val force = data.marks.filter { it.kind == ExceptionKind.FORCE }.map { LocalDate.parse(it.date) }
+    var clear by remember { mutableStateOf<ExceptionKind?>(null) }
     if (leave.isEmpty() && force.isEmpty()) return
+    clear?.let { k ->
+        val skip = k == ExceptionKind.SKIP
+        ConfirmDialog(
+            if (skip) "Effacer tous les congés ?" else "Effacer les jours forcés ?",
+            if (skip) "${leave.size} jour(s) : les réveils sonneront de nouveau à ces dates." else "${force.size} jour(s) reprendront les règles habituelles.",
+            "Effacer", onDismiss = { clear = null },
+        ) { vm.clearMarks(k) }
+    }
     fun txt(l: List<LocalDate>) = groupRanges(l).joinToString(" ; ") { (s, e) ->
         if (s == e) Format.shortDate(s) else "${Format.shortDate(s)} → ${Format.shortDate(e)}"
     }
     Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (leave.isNotEmpty()) {
-                Text("Congés : ${leave.size} jour(s)", fontWeight = FontWeight.SemiBold, color = SoftRed)
+                Text("Congés : ${leave.size} jour(s)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.textTint(SoftRed))
                 Text(txt(leave), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { vm.clearMarks(ExceptionKind.SKIP) }) { Text("Effacer tous les congés") }
+                TextButton(onClick = { clear = ExceptionKind.SKIP }) { Text("Effacer tous les congés") }
             }
             if (force.isNotEmpty()) {
-                Text("Jours forcés : ${force.size} jour(s)", fontWeight = FontWeight.SemiBold, color = SoftGreen)
+                Text("Jours forcés : ${force.size} jour(s)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.textTint(SoftGreen))
                 Text(txt(force), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { vm.clearMarks(ExceptionKind.FORCE) }) { Text("Effacer les jours forcés") }
+                TextButton(onClick = { clear = ExceptionKind.FORCE }) { Text("Effacer les jours forcés") }
             }
         }
     }
@@ -354,7 +375,7 @@ private fun MonthGrid(
                     Text("${NextOccurrence.isoWeek(weekStart)}", Modifier.width(WEEK_COL), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     (0..6).forEach { c ->
                         val d = weekStart.plusDays(c.toLong())
-                        DayCell(d, YearMonth.from(d) == ym, infos[d], visible, d == today, d == focus, Modifier.weight(1f))
+                        DayCell(d, YearMonth.from(d) == ym, infos[d], visible, d == today, d == focus, Modifier.weight(1f)) { tap(d) }
                     }
                 }
             }
@@ -363,7 +384,7 @@ private fun MonthGrid(
 }
 
 @Composable
-private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: Set<Dot>, today: Boolean, focused: Boolean, modifier: Modifier) {
+private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: Set<Dot>, today: Boolean, focused: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val leave = info?.leave == true && Dot.LEAVE in visible
     val force = info?.force == true && Dot.FORCE in visible
@@ -371,9 +392,15 @@ private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: 
     val markL = info?.markLeave == true && Dot.LEAVE in visible
     val markF = info?.markForce == true && Dot.FORCE in visible
     val bg = when { markL -> SoftRed.copy(alpha = 0.30f); markF -> SoftGreen.copy(alpha = 0.40f); else -> Color.Transparent }
-    val exRing = when { leave && !markL -> SoftRed; force && !markF -> SoftGreen; else -> null }
+    val exRing = when { leave && !markL -> Dot.LEAVE.color(); force && !markF -> Dot.FORCE.color(); else -> null }
+    // Le toucher est géré par la grille : le lecteur d'écran a besoin d'une description et d'une action par jour.
+    val spoken = listOfNotNull(
+        Format.dayLabel(date), if (leave) "congé" else null, if (force) "jour forcé" else null, info?.holiday,
+        info?.rings?.size?.takeIf { it > 0 }?.let { "$it réveil(s)" },
+    ).joinToString(", ")
     Box(
-        modifier.height(54.dp).padding(2.dp).clip(SquircleShape(16.dp)).background(bg)
+        modifier.clearAndSetSemantics { contentDescription = spoken; onClick("Marquer ou démarquer") { onTap(); true } }
+            .height(54.dp).padding(2.dp).clip(SquircleShape(16.dp)).background(bg)
             .then(
                 if (exRing != null) Modifier.border(BorderStroke(1.5.dp, exRing), SquircleShape(16.dp))
                 else if (today) Modifier.border(BorderStroke(1.5.dp, cs.secondary), SquircleShape(16.dp))
@@ -389,10 +416,10 @@ private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: 
                 style = MaterialTheme.typography.bodyLarge,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(8.dp)) {
-                if (info?.holiday != null && Dot.HOLIDAY in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(cs.tertiary))
-                if (leave) Box(Modifier.size(6.dp).clip(CircleShape).background(SoftRed))
-                if (force) Box(Modifier.size(6.dp).clip(CircleShape).background(SoftGreen))
-                if (info != null && info.agenda.isNotEmpty() && Dot.AGENDA in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(cs.secondary))
+                if (info?.holiday != null && Dot.HOLIDAY in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.HOLIDAY.color()))
+                if (leave) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.LEAVE.color()))
+                if (force) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.FORCE.color()))
+                if (info != null && info.agenda.isNotEmpty() && Dot.AGENDA in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.AGENDA.color()))
                 if (info != null && info.rings.isNotEmpty() && Dot.RING in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(cs.onSurface))
             }
         }

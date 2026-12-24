@@ -2,6 +2,7 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.domain.BulkEdit
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
@@ -120,6 +121,7 @@ fun EditAlarmScreen(
     var a by rememberSaveable(initial.id, stateSaver = AlarmSaver) { mutableStateOf(initial) }
     var showTime by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val dirty = a != initial
     val eff = a.resolved() // date automatique de l'alarme « une fois »
     BackHandler(enabled = dirty) { confirmExit = true }
@@ -138,7 +140,7 @@ fun EditAlarmScreen(
                 navigationIcon = { IconButton(onClick = { if (dirty) confirmExit = true else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
                     if (!isNew) TextButton(onClick = { onDuplicate(a) }) { Text("Dupliquer") }
-                    if (!isNew) IconButton(onClick = { onDelete(a.id) }) { Icon(Icons.Default.Delete, "Supprimer") }
+                    if (!isNew) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, "Supprimer") }
                 },
             )
         },
@@ -147,9 +149,7 @@ fun EditAlarmScreen(
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     error?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
                     if (error == null) blocked?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
-                    Button(
-                        shape = ButtonShape,
-                        onClick = { onSave(eff.copy(enabled = true)) }, enabled = error == null,
+                    AccentButton(onClick = { onSave(eff.copy(enabled = true)) }, enabled = error == null,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) { Text("Enregistrer", fontSize = 17.sp) }
                 }
@@ -220,6 +220,10 @@ fun EditAlarmScreen(
             }) { Text("Utiliser ces réglages pour les nouvelles alarmes") }
         }
     }
+    if (confirmDelete) ConfirmDialog(
+        "Supprimer ce réveil ?", "« ${a.label.ifBlank { Format.minutes(a.minuteOfDay) }} » et ses exceptions seront supprimés.", "Supprimer",
+        onDismiss = { confirmDelete = false },
+    ) { onDelete(a.id) }
     if (showTime) TimeDialog(a.minuteOfDay, onDismiss = { showTime = false }) { a = a.copy(minuteOfDay = it) }
     if (confirmExit) AlertDialog(
         onDismissRequest = { confirmExit = false },
@@ -253,8 +257,7 @@ fun BulkEditScreen(ids: Set<Int>, data: AppData, onApply: (base: Alarm, edited: 
                         else "Sera appliqué : " + parts.joinToString(", ") { it.label.lowercase() },
                         style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 8.dp),
                     )
-                    Button(
-                        shape = ButtonShape, enabled = parts.isNotEmpty(), onClick = { onApply(base, a) },
+                    AccentButton(enabled = parts.isNotEmpty(), onClick = { onApply(base, a) },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) { Text("Appliquer aux ${ids.size} alarmes", fontSize = 17.sp) }
                 }
@@ -376,7 +379,7 @@ private fun WeekTimes(title: String, list: List<DayTime>, onChange: (List<DayTim
     var editDay by remember { mutableStateOf<Int?>(null) }
     var allDialog by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.accentText)
         if (list.isNotEmpty()) TextButton(onClick = { allDialog = true }) { Text("Même heure partout") }
     }
     if (allDialog) TimeDialog(list.firstOrNull()?.minuteOfDay ?: (7 * 60), onDismiss = { allDialog = false }) { m ->
@@ -578,7 +581,7 @@ private fun SnoozeEditor(a: Alarm, onChange: (Alarm) -> Unit) {
     ChipRow(AfterLastSnooze.entries, a.afterLastSnooze, { it.label() }) { onChange(a.copy(afterLastSnooze = it)) }
     Text(
         "Exemple : " + SnoozePolicy.ringTimes(a).joinToString(" → ") { Format.minutes(it) },
-        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary,
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.accentText,
     )
 }
 

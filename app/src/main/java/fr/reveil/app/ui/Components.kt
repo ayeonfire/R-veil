@@ -2,6 +2,12 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.ButtonShape
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import fr.reveil.app.ui.theme.SquircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -92,7 +98,7 @@ fun Section(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = 56.dp)
+            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Replier" else "Déplier", role = Role.Button) { open = !open }.heightIn(min = 56.dp)
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -109,7 +115,7 @@ fun Section(
                     Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = if (open) "Replier" else "Déplier", modifier = Modifier.rotate(rotation))
+            Icon(Icons.Default.KeyboardArrowDown, contentDescription = null, modifier = Modifier.rotate(rotation))
         }
         if (open) {
             Column(
@@ -120,6 +126,24 @@ fun Section(
         }
     }
 }
+
+/** Action principale d'un écran : toujours la couleur d'accent choisie dans les paramètres. */
+@Composable
+fun AccentButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) = Button(
+    onClick = onClick, modifier = modifier, enabled = enabled, shape = ButtonShape,
+    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
+    content = content,
+)
+
+/** Confirmation avant une suppression. */
+@Composable
+fun ConfirmDialog(title: String, text: String, confirm: String, onDismiss: () -> Unit, onConfirm: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(text) },
+    confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text(confirm, color = MaterialTheme.colorScheme.error) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
+)
 
 @Composable
 fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
@@ -133,14 +157,15 @@ fun <T> ChipRow(options: List<T>, selected: T, label: (T) -> String, onSelect: (
 @Composable
 fun ToggleRow(title: String, checked: Boolean, subtitle: String? = null, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onChange(!checked) },
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -170,15 +195,17 @@ fun DaySelector(selected: Set<Int>, onChange: (Set<Int>) -> Unit) {
                 if (on) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceVariant, label = "day",
             )
             Box(
-                Modifier.weight(1f).padding(3.dp).aspectRatio(1f).clip(CircleShape).background(bg)
-                    .clickable { onChange(if (on) selected - d else selected + d) }
-                    .semantics { contentDescription = dayName(d) + if (on) ", sélectionné" else "" },
+                Modifier.weight(1f).heightIn(min = 48.dp).clip(SquircleShape(16.dp))
+                    .toggleable(on, role = Role.Checkbox) { onChange(if (on) selected - d else selected + d) }
+                    .semantics { contentDescription = dayName(d) },
                 contentAlignment = Alignment.Center,
             ) {
+              Box(Modifier.padding(3.dp).aspectRatio(1f).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
                 Text(
                     dayLetters[d - 1], fontWeight = FontWeight.SemiBold,
                     color = if (on) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+              }
             }
         }
     }

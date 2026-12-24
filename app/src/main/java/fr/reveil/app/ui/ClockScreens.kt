@@ -2,6 +2,8 @@
 
 package fr.reveil.app.ui
 
+import androidx.compose.material.icons.filled.Close
+import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.Canvas
@@ -146,7 +148,7 @@ fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> U
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Démarrage rapide", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+                    Text("Démarrage rapide", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.accentText)
                     TextButton(onClick = { editQuick = !editQuick }) { Text(if (editQuick) "Terminé" else "Personnaliser") }
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -157,7 +159,8 @@ fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> U
                                 if (editQuick) vm.updateSettings { s -> s.copy(quickTimers = s.quickTimers - sec) }
                                 else vm.timerAdd(sec * 1000L, "", true)
                             },
-                            label = { Text(fmtQuick(sec) + if (editQuick) "  ✕" else "") },
+                            label = { Text(fmtQuick(sec)) },
+                            trailingIcon = if (editQuick) ({ Icon(Icons.Default.Close, "Retirer", Modifier.size(16.dp)) }) else null,
                         )
                     }
                     if (editQuick) FilterChip(selected = false, onClick = { addQuick = true }, label = { Text("+ Ajouter") })
@@ -221,6 +224,10 @@ private fun TimerCard(t: TimerItem, now: Long, vm: MainViewModel) {
     val fraction = if (t.durationMs <= 0) 0f else (remaining.toFloat() / t.durationMs).coerceIn(0f, 1f)
     val cs = MaterialTheme.colorScheme
     val track = cs.surfaceVariant
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) ConfirmDialog(
+        "Supprimer ce minuteur ?", "Il reste ${fmtHms(remaining)} : il ne sonnera pas.", "Supprimer", onDismiss = { confirmDelete = false },
+    ) { vm.timerDelete(t.id) }
     val arc = if (t.running) cs.secondary else cs.outline
     Card(
         Modifier.fillMaxWidth(), shape = SquircleShape(28.dp),
@@ -240,15 +247,15 @@ private fun TimerCard(t: TimerItem, now: Long, vm: MainViewModel) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(t.label.ifBlank { "Minuteur de ${fmtHms(t.durationMs)}" }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                    IconButton(onClick = { vm.timerDelete(t.id) }) { Icon(Icons.Default.Delete, "Supprimer le minuteur") }
+                    Text(t.label.ifBlank { "Minuteur de ${fmtHms(t.durationMs)}" }, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    IconButton(onClick = { if (t.running || t.pausedMs > 0) confirmDelete = true else vm.timerDelete(t.id) }) { Icon(Icons.Default.Delete, "Supprimer le minuteur") }
                 }
                 androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (t.running) {
-                        Button(shape = ButtonShape, onClick = { vm.timerPause(t.id) }) { Text("Pause") }
+                        AccentButton(onClick = { vm.timerPause(t.id) }) { Text("Pause") }
                         OutlinedButton(shape = ButtonShape, onClick = { vm.timerAddMinute(t.id) }) { Text("+1 min") }
                     } else {
-                        Button(shape = ButtonShape, onClick = { vm.timerStart(t.id) }) { Text(if (t.pausedMs > 0) "Reprendre" else "Démarrer") }
+                        AccentButton(onClick = { vm.timerStart(t.id) }) { Text(if (t.pausedMs > 0) "Reprendre" else "Démarrer") }
                     }
                     if (t.running || t.pausedMs > 0) OutlinedButton(shape = ButtonShape, onClick = { vm.timerReset(t.id) }) { Text("Réinitialiser") }
                 }
@@ -327,7 +334,7 @@ fun StopwatchScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () 
                 Button(
                     onClick = { vm.swToggle() },
                     modifier = Modifier.weight(1f).height(64.dp), shape = SquircleShape(24.dp),
-                    colors = if (running) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    colors = if (running) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
                     else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary, contentColor = MaterialTheme.colorScheme.onSecondary),
                 ) { Text(if (running) "Pause" else if (elapsed > 0) "Reprendre" else "Démarrer", fontSize = 18.sp) }
             }

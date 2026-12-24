@@ -2,6 +2,7 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.domain.SleepStats
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
@@ -178,14 +179,14 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
             }
             StatsGroup(data)
             Group("Diagnostic et nouveautés") {
-                Button(shape = ButtonShape, onClick = onDiagnostic) { Text("Diagnostic du réveil") }
+                AccentButton(onClick = onDiagnostic) { Text("Diagnostic du réveil") }
                 OutlinedButton(shape = ButtonShape, onClick = { showChangelog = true }) { Text("Journal des modifications") }
                 OutlinedButton(shape = ButtonShape, onClick = { showLog = true }) { Text("Journal des sonneries") }
                 Text("Le journal des sonneries indique, pour chaque alarme, si elle a sonné, été ignorée (agenda), relancée ou arrêtée : utile si une alarme n'a pas sonné.", style = MaterialTheme.typography.bodySmall)
             }
             Group("Version et mise à jour") {
                 Text("Horloge ${BuildConfig.VERSION_NAME} · données stockées uniquement sur ce téléphone")
-                Button(shape = ButtonShape, onClick = {
+                AccentButton(onClick = {
                     // L'appli n'a pas accès à Internet : c'est le navigateur qui télécharge l'APK.
                     runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(UPDATE_URL))) }
                         .onFailure { message = "Aucun navigateur pour ouvrir le lien" }
@@ -229,7 +230,7 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
 @Composable
 private fun Group(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.accentText)
         Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
         }
@@ -282,7 +283,7 @@ private fun CalendarGroup(data: AppData, vm: MainViewModel) {
         }
         if (!s.calendarSyncEnabled) return@Group
         if (!granted) {
-            Button(shape = ButtonShape, onClick = { launcher.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Autoriser la lecture de l'agenda") }
+            AccentButton(onClick = { launcher.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Autoriser la lecture de l'agenda") }
             return@Group
         }
         Text("Pour chaque agenda : « Mots-clés » = seuls les événements dont le titre contient un mot ci-dessous ; " +
@@ -314,7 +315,7 @@ private fun MusicGroup(data: AppData, vm: MainViewModel) {
             else "Utilisée : ${MusicLauncher.labelOf(ctx, used) ?: used}\n$used",
             style = MaterialTheme.typography.bodyMedium,
         )
-        Button(shape = ButtonShape, onClick = { picker = true }) { Text("Choisir dans la liste des applications") }
+        AccentButton(onClick = { picker = true }) { Text("Choisir dans la liste des applications") }
         ToggleRow(
             "Convertir les liens de playlist en liens de lecture", data.settings.musicConvertLink,
             subtitle = "music.youtube.com/playlist?list=ID devient …/watch?list=ID, qui lance la lecture",
@@ -416,7 +417,7 @@ private fun BackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
     }
     Group("Sauvegarde automatique") {
         Text(status, style = MaterialTheme.typography.bodyMedium)
-        Button(shape = ButtonShape, onClick = { cloudPicker.launch(fr.reveil.app.data.AutoBackup.CLOUD_FILE) }) {
+        AccentButton(onClick = { cloudPicker.launch(fr.reveil.app.data.AutoBackup.CLOUD_FILE) }) {
             Text(if (cloud) "Changer le fichier dans le cloud" else "Sauvegarder dans le cloud (Drive, OneDrive…)")
         }
         OutlinedButton(shape = ButtonShape, onClick = { picker.launch(null) }) { Text("Choisir un dossier du téléphone") }

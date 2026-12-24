@@ -4,6 +4,13 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.17", "24 déc. 2026", listOf(
+            "Lisibilité : textes colorés, boutons, alertes et points du calendrier ont un contraste suffisant, en clair, en sombre et avec vos propres couleurs.",
+            "Cartes de réveil plus nettes : semaines paires / impaires en étiquette, compte à rebours sans minutes au-delà d'un jour.",
+            "Confirmation avant de supprimer un réveil ou un minuteur en cours, et avant d'effacer tous les congés ou jours forcés.",
+            "Boutons principaux tous à la couleur d'accent choisie.",
+            "Jours de la semaine plus faciles à toucher ; calendrier, jours et interrupteurs mieux annoncés par TalkBack.",
+        )),
         Entry("1.16", "24 déc. 2026", listOf(
             "Notification du prochain réveil à déplier : « Ignorer », « + 15 min » (cette sonnerie seulement) et « Modifier ».",
             "Après « Ignorer », une notification permet de rétablir le réveil jusqu'à son heure.",

@@ -153,6 +153,12 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - **Notification du prochain réveil dépliable** : « Ignorer », « + 15 min », « Modifier », toujours présents (le réglage « moins de X min » est supprimé). Déverrouillage exigé (`setAuthenticationRequired`, Android 12+) et « Rétablir » après « Ignorer ». Chaque bouton porte l'heure visée : un bouton périmé ou touché deux fois ne fait rien (`domain/UpcomingActions.kt`, testé).
 - **Sonnerie décalée** : « une fois » → heure modifiée ; autres modes → occurrence sautée + `Snooze` n° 0. Les relances ont leur déclencheur de secours à +45 s (`ACTION_SNOOZE_BACKUP`).
 
+### Ajouts 1.17 (revue d'interface)
+Règles tirées de `nextlevelbuilder/ui-ux-pro-max-skill` (MIT ; aucun code repris) :
+- **Contraste** : texte ≥ 4,5:1, points et icônes porteurs de sens ≥ 3:1. Ne jamais écrire avec `secondary`, `SoftRed`, `SoftGreen` ou `tertiary` directement : passer par `accentText`, `textTint()`, `shapeTint()` (`domain/Contrast.kt`, testé, valable aussi pour les couleurs personnalisées).
+- **Action principale** : `AccentButton`. **Suppression** : `ConfirmDialog`. **Pas d'emoji** comme icône.
+- **TalkBack** : `toggleable` avec un rôle pour les lignes à interrupteur ; une description par jour du calendrier.
+
 ### Sauvegarde dans le cloud (retenu en 1.13)
 - Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».
 

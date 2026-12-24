@@ -1,5 +1,7 @@
 package fr.reveil.app.ui.theme
 
+import fr.reveil.app.domain.Contrast
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.lerp
 import android.content.Context
@@ -27,11 +29,26 @@ val Turquoise = Color(0xFF4A919E)
 val SoftGreen = Color(0xFFBED3C3)
 val Pink = Color(0xFFEBACA2)
 val SoftRed = Color(0xFFCE6A6B)
+/** Texte foncé posé sur les couleurs vives (le blanc sur turquoise n'atteint que 3,6:1). */
+val Ink = opaque(Contrast.INK)
+
+private fun opaque(rgb: Int) = Color(rgb or (0xFF shl 24))
+
+/** Teinte ajustée pour rester lisible sur les fonds du thème, y compris avec des couleurs personnalisées. */
+private fun ColorScheme.readable(c: Color, min: Double): Color =
+    opaque(Contrast.readable(c.toArgb(), listOf(surfaceContainer.toArgb(), background.toArgb(), surface.toArgb()), min))
+
+/** Texte coloré : contraste d'au moins 4,5:1. */
+fun ColorScheme.textTint(c: Color): Color = readable(c, Contrast.TEXT)
+/** Point, icône ou contour porteur de sens : au moins 3:1. */
+fun ColorScheme.shapeTint(c: Color): Color = readable(c, Contrast.SHAPE)
+/** Couleur d'accent utilisée comme texte. */
+val ColorScheme.accentText: Color get() = textTint(secondary)
 
 private val LightScheme = lightColorScheme(
     primary = Navy, onPrimary = Color.White,
     primaryContainer = SoftGreen, onPrimaryContainer = Navy,
-    secondary = Turquoise, onSecondary = Color.White,
+    secondary = Turquoise, onSecondary = Ink,
     secondaryContainer = Color(0xFFD7EAEC), onSecondaryContainer = Navy,
     tertiary = Pink, onTertiary = Navy,
     tertiaryContainer = Color(0xFFF8E1DC), onTertiaryContainer = Navy,
@@ -46,11 +63,11 @@ private val LightScheme = lightColorScheme(
 private val DarkScheme = darkColorScheme(
     primary = SoftGreen, onPrimary = Navy,
     primaryContainer = Navy, onPrimaryContainer = SoftGreen,
-    secondary = Turquoise, onSecondary = Color.White,
+    secondary = Turquoise, onSecondary = Ink,
     secondaryContainer = Color(0xFF24474F), onSecondaryContainer = Color(0xFFD7EAEC),
     tertiary = Pink, onTertiary = Navy,
     tertiaryContainer = Color(0xFF5A3A36), onTertiaryContainer = Color(0xFFF8E1DC),
-    error = SoftRed, onError = Color.White,
+    error = Color(0xFFE88A8A), onError = Ink,
     background = Color(0xFF0E1424), onBackground = Color(0xFFE8ECF3),
     surface = Color(0xFF161E33), onSurface = Color(0xFFE8ECF3),
     surfaceVariant = Color(0xFF222C45), onSurfaceVariant = Color(0xFFAAB4C8),
@@ -60,8 +77,8 @@ private val DarkScheme = darkColorScheme(
 
 private val ReveilTypography = Typography().let { t ->
     t.copy(
-        displayLarge = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp),
-        displayMedium = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Light, letterSpacing = (-1).sp),
+        displayLarge = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"),
+        displayMedium = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Light, letterSpacing = (-1).sp, fontFeatureSettings = "tnum"),
         titleLarge = t.titleLarge.copy(fontWeight = FontWeight.SemiBold),
         titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
     )
@@ -119,7 +136,7 @@ fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, 
         val accent = parseAccent(accentHex)
         base.copy(
             secondary = accent,
-            onSecondary = if (accent.luminance() > 0.45f) Navy else Color.White,
+            onSecondary = opaque(Contrast.onColor(accent.toArgb())),
             secondaryContainer = accent.copy(alpha = if (dark) 0.28f else 0.22f).compositeOver(base.surface),
             onSecondaryContainer = base.onSurface,
         )

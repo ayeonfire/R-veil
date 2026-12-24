@@ -2,6 +2,7 @@
 
 package fr.reveil.app.ui
 
+import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.ui.theme.SquircleShape
 import fr.reveil.app.ui.theme.ButtonShape
 import android.content.Context
@@ -165,14 +166,14 @@ fun DiagnosticScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
             item {
-                Text("Tester en un geste", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+                Text("Tester en un geste", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.accentText)
                 Text(
                     "Le test emprunte exactement le chemin d'une vraie alarme (programmation système, service, écran de réveil). " +
                         "Verrouillez le téléphone après avoir touché le bouton.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(shape = ButtonShape, onClick = { vm.scheduleTestIn(10); message = "Un réveil de test sonnera dans 10 secondes." }) { Text("Sonner dans 10 s") }
+                    AccentButton(onClick = { vm.scheduleTestIn(10); message = "Un réveil de test sonnera dans 10 secondes." }) { Text("Sonner dans 10 s") }
                     OutlinedButton(shape = ButtonShape, onClick = { vm.scheduleTestIn(60); message = "Un réveil de test sonnera dans 1 minute." }) { Text("Dans 1 min") }
                 }
                 Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,7 +181,7 @@ fun DiagnosticScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                     TextButton(onClick = { tick++ }) { Text("Actualiser") }
                 }
             }
-            item { Text("Vérifications", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary) }
+            item { Text("Vérifications", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.accentText) }
             checks.forEach { c ->
                 item {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
@@ -197,7 +198,7 @@ fun DiagnosticScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
             }
-            item { Text("Derniers événements", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary) }
+            item { Text("Derniers événements", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.accentText) }
             if (data.log.isEmpty()) item { Text("Aucun événement enregistré.", style = MaterialTheme.typography.bodySmall) }
             data.log.take(8).forEach { e ->
                 item {
