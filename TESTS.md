@@ -41,6 +41,7 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 39 | Actions des minuteurs | A `TimerActionsTest` |
 | 40 | Notification du minuteur | M : lancer 2 min, verrouiller → compte à rebours visible ; Pause / Reprendre / + 1 min ; à la fin, la sonnerie part et la notification disparaît |
 | 41 | Notification du chronomètre | M : démarrer, verrouiller → temps visible ; Pause, Tour |
+| 42 | Paramètres depuis Minuteur et Chrono | M : roue dentée, puis flèche et geste retour → même onglet |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

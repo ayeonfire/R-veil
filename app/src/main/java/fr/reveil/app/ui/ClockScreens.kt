@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -121,7 +122,7 @@ fun fmtHms(ms: Long): String {
 }
 
 @Composable
-fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> Unit) {
+fun TimerScreen(data: AppData, vm: MainViewModel, onSettings: () -> Unit, bottomBar: @Composable () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val anyRunning = data.timers.any { it.running }
     LaunchedEffect(anyRunning) {
@@ -132,7 +133,7 @@ fun TimerScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> U
     var editQuick by remember { mutableStateOf(false) }
     var addQuick by remember { mutableStateOf(false) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Minuteur", fontWeight = FontWeight.SemiBold) }) },
+        topBar = { TopAppBar(title = { Text("Minuteur", fontWeight = FontWeight.SemiBold) }, actions = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Paramètres") } }) },
         bottomBar = bottomBar,
         floatingActionButton = {
             ExtendedFloatingActionButton(
@@ -304,7 +305,7 @@ fun fmtSw(ms: Long): String {
 }
 
 @Composable
-fun StopwatchScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () -> Unit) {
+fun StopwatchScreen(data: AppData, vm: MainViewModel, onSettings: () -> Unit, bottomBar: @Composable () -> Unit) {
     val sw = data.stopwatch
     val running = sw.startedAt > 0
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -314,7 +315,7 @@ fun StopwatchScreen(data: AppData, vm: MainViewModel, bottomBar: @Composable () 
     }
     val elapsed = sw.accumMs + if (running) (now - sw.startedAt).coerceAtLeast(0) else 0
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Chronomètre", fontWeight = FontWeight.SemiBold) }) },
+        topBar = { TopAppBar(title = { Text("Chronomètre", fontWeight = FontWeight.SemiBold) }, actions = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Paramètres") } }) },
         bottomBar = bottomBar,
     ) { pad ->
         Column(

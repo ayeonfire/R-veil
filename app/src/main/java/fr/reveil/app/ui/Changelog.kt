@@ -4,6 +4,9 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.20", "24 déc. 2026", listOf(
+            "Paramètres accessibles aussi depuis Minuteur et Chrono ; en les fermant, vous revenez au même onglet.",
+        )),
         Entry("1.19", "24 déc. 2026", listOf(
             "Minuteurs : une notification par minuteur, avec le temps restant et l'heure de fin, aussi sur l'écran verrouillé.",
             "Boutons « Pause », « Reprendre », « + 1 min » et « Réinitialiser » sans ouvrir l'application.",

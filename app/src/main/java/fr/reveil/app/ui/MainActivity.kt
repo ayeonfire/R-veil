@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, openTab: String?, onOpened: () -> Unit) {
     var route by rememberSaveable { mutableStateOf("list") }
+    /** Onglet d'où les paramètres ont été ouverts : on y revient en les fermant. */
+    var home by rememberSaveable { mutableStateOf("list") }
+    val openSettings = { from: String -> home = from; route = "settings" }
     LaunchedEffect(openTab) {
         if (openTab != null) {
             if (!route.startsWith("edit:") && !route.startsWith("bulk:")) route = openTab
@@ -95,7 +98,7 @@ private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, openTab: Stri
             onOpened()
         }
     }
-    BackHandler(enabled = route != "list") { route = "list" }
+    BackHandler(enabled = route != "list") { route = if (route == "settings" || route == "diagnostic") home else "list" }
     val reduce = LocalReduceMotion.current
     val bottom: @Composable () -> Unit = { ClockBottomBar(route) { route = it } }
     AnimatedContent(
@@ -129,21 +132,21 @@ private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, openTab: Stri
                 else BulkEditScreen(ids, data, onApply = { base, edited -> vm.bulkEdit(ids, base, edited); route = "list" }, onBack = { route = "list" })
             }
             r == "calendar" -> CalendarScreen(data, vm, onBack = { route = "list" })
-            r == "settings" -> SettingsScreen(data, vm, onBack = { route = "list" }, onDiagnostic = { route = "diagnostic" })
-            r == "diagnostic" -> DiagnosticScreen(data, vm, onBack = { route = "list" })
-            r == "timers" -> TimerScreen(data, vm, bottom)
-            r == "stopwatch" -> StopwatchScreen(data, vm, bottom)
+            r == "settings" -> SettingsScreen(data, vm, onBack = { route = home }, onDiagnostic = { route = "diagnostic" })
+            r == "diagnostic" -> DiagnosticScreen(data, vm, onBack = { route = home })
+            r == "timers" -> TimerScreen(data, vm, onSettings = { openSettings("timers") }, bottom)
+            r == "stopwatch" -> StopwatchScreen(data, vm, onSettings = { openSettings("stopwatch") }, bottom)
             else -> AlarmListScreen(
                 data = data,
                 onOpen = { route = "edit:$it" },
                 onBulkEdit = { route = "bulk:" + it.joinToString(",") },
                 onAdd = { route = "edit:new" },
                 onCalendar = { route = "calendar" },
-                onSettings = { route = "settings" },
+                onSettings = { openSettings("list") },
                 onToggle = vm::setEnabled,
                 onSkipNext = vm::skipNext,
                 onBulk = vm::bulk,
-                onDiagnostic = { route = "diagnostic" },
+                onDiagnostic = { home = "list"; route = "diagnostic" },
                 vm = vm,
                 bottomBar = bottom,
             )
