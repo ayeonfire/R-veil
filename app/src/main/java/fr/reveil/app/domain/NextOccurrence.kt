@@ -21,6 +21,8 @@ import java.time.temporal.IsoFields
  *  2. Exception « ne pas sonner »
  *  3. Jour férié (si l'option est active pour l'alarme)
  *  4. Règle de planification de l'alarme
+ * Cas particulier : une alarme « une fois » vise un jour choisi exprès. Les « ne pas sonner » généraux (congés, agenda,
+ * exceptions pour toutes les alarmes) ne la bloquent pas ; une exception qui la vise elle seule, oui.
  * Une alarme produit au plus un déclenchement par jour.
  */
 object NextOccurrence {
@@ -65,10 +67,15 @@ object NextOccurrence {
         else !md.isBefore(ms) || !md.isAfter(me) // période à cheval sur le nouvel an
     }
 
+    /** L'exception concerne-t-elle cette alarme (indépendamment de la date) ? */
+    fun concerns(e: CalendarException, a: Alarm): Boolean =
+        if (e.alarmId != null) e.alarmId == a.id
+        else e.kind == ExceptionKind.FORCE || a.mode != ScheduleMode.ONCE
+
     fun occurrenceTime(
         a: Alarm, d: LocalDate, region: HolidayRegion, exceptions: List<CalendarException>,
     ): LocalTime? {
-        val applicable = exceptions.filter { (it.alarmId == null || it.alarmId == a.id) && covers(it, d) }
+        val applicable = exceptions.filter { concerns(it, a) && covers(it, d) }
         if (applicable.any { it.kind == ExceptionKind.FORCE }) return ruleTime(a, d) ?: timeOf(a.minuteOfDay)
         if (applicable.any { it.kind == ExceptionKind.SKIP }) return null
         val t = ruleTime(a, d) ?: return null
@@ -101,6 +108,21 @@ object NextOccurrence {
         val from = if (last != null && last > now.toInstant().toEpochMilli())
             ZonedDateTime.ofInstant(Instant.ofEpochMilli(last), now.zone) else now
         return next(a, from, data.settings.region, data.exceptionsFor(a))
+    }
+
+    /** Raison à afficher quand aucun déclenchement n'est à venir (voir [next]) : premier jour prévu mais bloqué, sinon planning épuisé. */
+    fun blockedReason(a: Alarm, from: ZonedDateTime, region: HolidayRegion, exceptions: List<CalendarException>): String {
+        val start = from.toLocalDate()
+        for (i in 0..HORIZON_DAYS) {
+            val d = start.plusDays(i)
+            val t = ruleTime(a, d) ?: continue
+            if (!ZonedDateTime.of(d, t, from.zone).isAfter(from)) continue
+            val day = Format.shortDate(d)
+            exceptions.firstOrNull { it.kind == ExceptionKind.SKIP && concerns(it, a) && covers(it, d) }
+                ?.let { return "« ${it.label.ifBlank { "Exception" }} » le $day" }
+            if (a.skipHolidays) FrenchHolidays.nameOf(d, region)?.let { return "jour férié ($it) le $day" }
+        }
+        return if (a.mode == ScheduleMode.ONCE || a.mode == ScheduleMode.DATES) "date passée" else "aucun jour prévu"
     }
 
     data class Upcoming(val at: ZonedDateTime, val alarmId: Int, val label: String, val snoozed: Boolean)

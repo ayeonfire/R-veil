@@ -4,6 +4,10 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.15", "24 déc. 2026", listOf(
+            "Un réveil « Une fois » sonne désormais même pendant vos congés et les absences de l'agenda.",
+            "Alarme activée mais bloquée : la carte, l'écran de modification et le Diagnostic affichent « Ne sonnera pas » avec la raison.",
+        )),
         Entry("1.14", "12 déc. 2026", listOf(
             "« Tester : sonner dans 1 minute » dans chaque alarme, avec ses réglages en cours (son, playlist, volume, vibration…).",
             "Alarme de secours : sans arrêt après 3 min (réglable), volume Alarme au maximum, sonnerie du téléphone et vibration forte.",

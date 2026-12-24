@@ -243,7 +243,7 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                                 fontWeight = FontWeight.SemiBold,
                             )
                             info.holiday?.let { Text("Férié : $it", color = MaterialTheme.colorScheme.tertiary) }
-                            if (info.markLeave) Text("Congé : les alarmes ne sonnent pas (touchez le jour pour retirer)", color = SoftRed)
+                            if (info.markLeave) Text("Congé : les alarmes ne sonnent pas, sauf « Une fois » (touchez le jour pour retirer)", color = SoftRed)
                             if (info.markForce) Text("Jour forcé : les alarmes sonnent (touchez le jour pour retirer)", color = SoftGreen)
                             info.labels.forEach { Text("Exception avancée : $it (à modifier dans « Exceptions avancées » ci-dessous)", color = MaterialTheme.colorScheme.secondary) }
                             info.agenda.forEach { Text("Agenda : $it", color = MaterialTheme.colorScheme.secondary) }

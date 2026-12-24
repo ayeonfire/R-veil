@@ -145,6 +145,10 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - **Lever de soleil** (option `sunriseMinutes`, 0 = désactivé) : déclencheur séparé (`setExactAndAllowWhileIdle`, code distinct) X min avant le prochain réveil (jamais avant une relance) → notification plein écran silencieuse (canal `sunrise`) → `SunriseActivity` : luminosité de la fenêtre 1 % → 100 %, fond noir → braise → crème ; se ferme au toucher, dès que le réveil sonne, ou 1 min après l'heure. Indépendant de la chaîne d'alarme.
 - **OneDrive** n'apparaît pas dans la liste « créer un fichier » sur le Realme : sauvegarde cloud automatique = Google Drive ; OneDrive = « Envoyer vers… » (manuel).
 
+### Ajouts 1.15
+- **« Une fois » et congés** : une alarme « une fois » ignore les « ne pas sonner » généraux (congés, agenda, exceptions pour toutes les alarmes). Une exception qui la vise elle seule et son option « fériés exclus » restent respectées.
+- **Alarme activée mais bloquée** : « Ne sonnera pas : <raison> » sur la carte, dans l'écran de modification et dans le Diagnostic (`NextOccurrence.blockedReason`, testé).
+
 ### Sauvegarde dans le cloud (retenu en 1.13)
 - Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».
 

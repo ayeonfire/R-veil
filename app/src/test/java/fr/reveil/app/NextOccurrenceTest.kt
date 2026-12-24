@@ -146,6 +146,36 @@ class NextOccurrenceTest {
         assertEquals(1, o.alarmId); assertTrue(o.snoozed)
     }
 
+    // Cas réel du 24/12/2026 : réveil « une fois » à 9 h resté muet car le jour était marqué en congé.
+    private val once9 = Alarm(1, mode = ScheduleMode.ONCE, onceDate = "2026-12-24", minuteOfDay = 9 * 60, skipHolidays = true)
+    private val eve = at(2026, 12, 23, 22, 38)
+
+    @Test fun once_rings_during_leave_and_agenda_absence() {
+        val d = AppData(alarms = listOf(once9), marks = listOf(DayMark("2026-12-24", ExceptionKind.SKIP)),
+            calendarSkips = listOf(CalendarSkip("2026-12-24", "Congé")),
+            exceptions = listOf(CalendarException(1, "Fêtes", "2026-12-20", "2027-01-03")))
+        assertEquals(at(2026, 12, 24, 9, 0), NextOccurrence.nextForAlarm(once9, d, eve))
+        val weekly = Alarm(2, weekDays = allDays, minuteOfDay = 9 * 60)
+        assertEquals(at(2027, 1, 4, 9, 0), NextOccurrence.nextForAlarm(weekly, d, eve)) // les autres respectent les congés
+    }
+
+    @Test fun once_still_obeys_its_own_exception_and_holiday_option() {
+        val own = CalendarException(1, "Perso", "2026-12-24", "2026-12-24", alarmId = 1)
+        assertNull(next(once9, eve, listOf(own)))
+        assertTrue(NextOccurrence.blockedReason(once9, eve, HolidayRegion.METROPOLE, listOf(own)).startsWith("« Perso » le "))
+        val noel = once9.copy(onceDate = "2026-12-25")
+        assertNull(next(noel, eve))
+        assertTrue(NextOccurrence.blockedReason(noel, eve, HolidayRegion.METROPOLE, emptyList()).startsWith("jour férié (Noël) le "))
+    }
+
+    @Test fun blocked_reason_for_past_blocked_and_empty_schedules() {
+        fun why(a: Alarm, ex: List<CalendarException> = emptyList()) = NextOccurrence.blockedReason(a, eve, HolidayRegion.METROPOLE, ex)
+        assertEquals("date passée", why(once9.copy(onceDate = "2026-12-01")))
+        assertEquals("aucun jour prévu", why(Alarm(1, weekDays = emptySet())))
+        val dates = Alarm(1, mode = ScheduleMode.DATES, dates = listOf("2026-12-24"))
+        assertTrue(why(dates, listOf(CalendarException(1, "Congé", "2026-12-24", "2026-12-24"))).startsWith("« Congé » le "))
+    }
+
     @Test fun empty_weekly_never_rings() {
         assertNull(next(Alarm(1, weekDays = emptySet()), at(2026, 12, 8, 7, 0)))
     }

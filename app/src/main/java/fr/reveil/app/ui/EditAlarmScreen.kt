@@ -126,6 +126,9 @@ fun EditAlarmScreen(
     val next = remember(eff, data) {
         NextOccurrence.next(eff.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
     }
+    val blocked = if (next != null) null else remember(eff, data) {
+        "Ne sonnera pas : " + NextOccurrence.blockedReason(eff, ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
+    }
     val error = remember(eff) { DataValidator.validateAlarm(eff).firstOrNull()?.substringAfter(" : ") }
 
     Scaffold(
@@ -143,6 +146,7 @@ fun EditAlarmScreen(
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     error?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
+                    if (error == null) blocked?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
                     Button(
                         shape = ButtonShape,
                         onClick = { onSave(eff.copy(enabled = true)) }, enabled = error == null,
@@ -185,7 +189,7 @@ fun EditAlarmScreen(
                     Surface(shape = SquircleShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
                             next?.let { "Sonnera ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
-                                ?: "Aucun déclenchement à venir avec ces réglages",
+                                ?: (blocked ?: "Ne sonnera pas"),
                             Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
@@ -599,7 +603,12 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, showList: Boolean = true, 
     ToggleRow(
         "Ne pas sonner les jours fériés", a.skipHolidays, subtitle = "Calendrier : ${data.settings.region.label}",
     ) { onChange(a.copy(skipHolidays = it)) }
-    if (data.settings.calendarSyncEnabled) ToggleRow(
+    val once = showList && a.mode == ScheduleMode.ONCE
+    if (once) Text(
+        "Un réveil « Une fois » sonne même pendant vos congés et les absences de l'agenda.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    if (data.settings.calendarSyncEnabled && !once) ToggleRow(
         "Suivre l'agenda (congés, absences)", a.followCalendar,
         subtitle = "${data.calendarSkips.size} jour(s) sans réveil détecté(s) dans l'agenda",
     ) { onChange(a.copy(followCalendar = it)) }
@@ -608,7 +617,7 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, showList: Boolean = true, 
         subtitle = "Désactivez pour une sieste ou une alarme secondaire",
     ) { onChange(a.copy(bedtimeReminder = it)) }
     if (!showList) return
-    val mine = data.exceptions.filter { it.alarmId == null || it.alarmId == a.id }
+    val mine = data.exceptions.filter { NextOccurrence.concerns(it, a) }
     if (mine.isEmpty()) {
         Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis l'écran Calendrier.", style = MaterialTheme.typography.bodySmall)
     } else {

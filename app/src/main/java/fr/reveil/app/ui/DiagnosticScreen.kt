@@ -50,6 +50,7 @@ import fr.reveil.app.alarm.AlarmScheduler
 import fr.reveil.app.data.CalendarSync
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.exceptionsFor
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.SoundSource
 import java.io.File
@@ -89,7 +90,7 @@ private fun buildChecks(ctx: Context, data: AppData, perms: PermissionState, now
         val next = NextOccurrence.nextForAlarm(a, data, now)
         val name = a.label.ifBlank { Format.minutes(a.minuteOfDay) }
         if (next == null) {
-            out += Check("Alarme « $name »", true, "Aucun déclenchement à venir (selon son planning et vos congés).")
+            out += Check("Alarme « $name »", false, "Activée mais ne sonnera pas : " + NextOccurrence.blockedReason(a, now, data.settings.region, data.exceptionsFor(a)))
         } else {
             val reg = AlarmScheduler.isRegistered(ctx, a.id)
             val bk = AlarmScheduler.isBackupRegistered(ctx, a.id)

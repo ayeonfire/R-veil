@@ -97,6 +97,7 @@ import fr.reveil.app.alarm.NextAlarmDisplay
 import fr.reveil.app.domain.BedtimePlanner
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.exceptionsFor
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.ScheduleMode
@@ -490,11 +491,18 @@ private fun AlarmCard(
                 if (tags.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     tags.forEach { Tag(it) }
                 }
-                if (a.enabled) Text(
-                    next?.let { "Prochain : ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)} · dans ${Format.remaining(now, it).removePrefix("Dans ")}" }
-                        ?: "Aucun déclenchement à venir",
+                if (a.enabled && next != null) Text(
+                    "Prochain : ${Format.dayLabel(next.toLocalDate())} à ${Format.time(next)} · dans ${Format.remaining(now, next).removePrefix("Dans ")}",
                     style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant,
                 )
+                // Interrupteur activé mais rien de programmé : le dire clairement, avec la raison.
+                if (a.enabled && next == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Icon(Icons.Default.Warning, null, Modifier.size(18.dp), tint = cs.error)
+                    Text(
+                        "Ne sonnera pas : " + NextOccurrence.blockedReason(a, now, data.settings.region, data.exceptionsFor(a)),
+                        style = MaterialTheme.typography.labelLarge, color = cs.error,
+                    )
+                }
             }
         }
     }

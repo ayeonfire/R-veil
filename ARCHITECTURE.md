@@ -23,7 +23,7 @@ Une seule application, MVVM léger, packages `fr.reveil.app.*` :
   moins de dépendances (pas de KSP). Fichier corrompu : mis de côté, jamais écrasé silencieusement.
 - **Navigation** : état local simple, sans bibliothèque de navigation.
 - **Semaines paires/impaires** : ISO 8601 strict. Les années à 53 semaines (2026) enchaînent deux semaines impaires (53 puis 1).
-- **Priorité des règles** : exception « forcer » > exception « ne pas sonner » > jour férié > règle de l'alarme.
+- **Priorité des règles** : exception « forcer » > exception « ne pas sonner » > jour férié > règle de l'alarme. Exception (1.15) : une alarme « une fois » ignore les « ne pas sonner » généraux (congés, agenda), mais pas ceux qui la visent elle seule.
 - **Typographie** : police système (aucune police téléchargée, fonctionne hors ligne).
 - **Animations** : repli/dépli élastique des sections, pulsation de confirmation sur l'interrupteur, fondu entre écrans ;
   aucune animation sur l'écran de réveil ; désactivées si les animations système sont coupées.
