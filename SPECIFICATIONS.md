@@ -35,5 +35,5 @@ Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), AP
 | Couleur d'accent, 4 fonds d'écran de réveil | Implémenté |
 | Notification prochain réveil ≤ 24 h, visible écran verrouillé | Implémenté (dépend du réglage « écran verrouillé » de Realme UI) |
 | Déclencheur de secours à +45 s, avertissements de batterie faible | Implémenté |
-| Application 100 % locale : aucune permission Internet | Vérifiable dans le manifeste |
+| Alarmes 100 % locales ; Internet (1.18) sert uniquement à lire le numéro de la dernière version | `UpdateChecker.kt`, désactivable |
 | Widget d'écran verrouillé | Non faisable : non proposé par Android pour les téléphones |

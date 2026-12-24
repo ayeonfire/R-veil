@@ -4,6 +4,11 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("1.18", "24 déc. 2026", listOf(
+            "Un bandeau en haut de la liste signale une nouvelle version, avec « Télécharger » et « Plus tard ».",
+            "Paramètres › Version et mise à jour : « Vérifier maintenant », et un interrupteur pour désactiver la vérification.",
+            "Accès Internet ajouté pour ce seul usage : le réveil sonne toujours sans réseau.",
+        )),
         Entry("1.17", "24 déc. 2026", listOf(
             "Lisibilité : textes colorés, boutons, alertes et points du calendrier ont un contraste suffisant, en clair, en sombre et avec vos propres couleurs.",
             "Cartes de réveil plus nettes : semaines paires / impaires en étiquette, compte à rebours sans minutes au-delà d'un jour.",

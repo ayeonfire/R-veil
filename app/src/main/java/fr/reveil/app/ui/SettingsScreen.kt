@@ -2,6 +2,9 @@
 
 package fr.reveil.app.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import fr.reveil.app.data.UpdateChecker
 import fr.reveil.app.ui.theme.accentText
 import fr.reveil.app.domain.SleepStats
 import fr.reveil.app.ui.theme.SquircleShape
@@ -70,8 +73,6 @@ import fr.reveil.app.BuildConfig
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.HolidayRegion
 import fr.reveil.app.model.ThemeMode
-
-private const val UPDATE_URL = "https://github.com/ayeonfire/R-veil/releases/latest/download/Horloge.apk"
 
 @Composable
 fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagnostic: () -> Unit) {
@@ -186,10 +187,25 @@ fun SettingsScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit, onDiagn
             }
             Group("Version et mise à jour") {
                 Text("Horloge ${BuildConfig.VERSION_NAME} · données stockées uniquement sur ce téléphone")
+                val scope = rememberCoroutineScope()
+                var checking by remember { mutableStateOf(false) }
+                ToggleRow("Signaler les nouvelles versions", s.updateCheck,
+                    subtitle = "Demande le numéro de version à GitHub, au plus une fois par jour. Aucune donnée de vos réveils n'est envoyée.",
+                ) { v -> vm.updateSettings { it.copy(updateCheck = v) } }
+                OutlinedButton(shape = ButtonShape, enabled = !checking, onClick = {
+                    checking = true
+                    scope.launch {
+                        val ok = UpdateChecker.check(ctx)
+                        checking = false
+                        message = when {
+                            !ok -> "Vérification impossible : pas de connexion, ou GitHub ne répond pas."
+                            UpdateChecker.available.value != null -> "Version ${UpdateChecker.available.value} disponible : touchez « Télécharger la dernière version »."
+                            else -> "Vous avez la dernière version (${BuildConfig.VERSION_NAME})."
+                        }
+                    }
+                }) { Text(if (checking) "Vérification…" else "Vérifier maintenant") }
                 AccentButton(onClick = {
-                    // L'appli n'a pas accès à Internet : c'est le navigateur qui télécharge l'APK.
-                    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(UPDATE_URL))) }
-                        .onFailure { message = "Aucun navigateur pour ouvrir le lien" }
+                    if (!UpdateChecker.download(ctx)) message = "Aucun navigateur pour ouvrir le lien"
                 }) { Text("Télécharger la dernière version (GitHub)") }
                 Text("Le navigateur télécharge Horloge.apk : touchez-le pour l'installer par-dessus, vos alarmes sont conservées. " +
                     "La première fois, Android demande d'autoriser le navigateur à installer des applications.",

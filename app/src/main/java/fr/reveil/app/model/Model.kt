@@ -133,6 +133,8 @@ data class AppSettings(
     /** Réglages utilisés par le prochain test « sonner dans 1 min » lancé depuis une alarme (null = réglages d'origine). */
     val testAlarm: Alarm? = null,
     val showNextAlarmNotification: Boolean = false,
+    /** Chercher une nouvelle version sur GitHub à l'ouverture (au plus une fois par jour). */
+    val updateCheck: Boolean = true,
     val calendarSyncEnabled: Boolean = false,
     /** Mode par identifiant d'agenda Android (absent = ignoré). */
     val calendarModes: Map<Long, CalendarMode> = emptyMap(),

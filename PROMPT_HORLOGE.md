@@ -25,7 +25,7 @@ Ne pose une question que si elle bloque réellement. Quand une fonction dépend 
 
 ## 3. Cible
 Realme 12 Pro+ 5G, Android 16 (Realme UI). Doit aussi marcher sur d'autres Android récents. Interface en français.
-**Aucune permission Internet** : l'application est 100 % locale. La mise à jour passe par le **navigateur** (voir §13), jamais par l'application.
+**Internet réservé à un seul usage** (décision de l'utilisateur, 1.18) : lire le numéro de la dernière version sur GitHub (`UpdateChecker`). Les alarmes restent 100 % locales. Le téléchargement passe par le **navigateur** (voir §13), jamais par l'application.
 
 ## 4. Priorité absolue : fiabilité (acquis)
 - `AlarmManager.setAlarmClock()` + `USE_EXACT_ALARM`, un point d'entrée unique `rescheduleAll()` appelé à l'ouverture, au boot, au changement d'heure/fuseau, à la mise à jour de l'app et après chaque modification.
@@ -107,7 +107,7 @@ Un APK installé hors Google Play qui demande des accès jugés sensibles décle
 - **Fausses pistes écartées** : l'API ReVanced (`api.revanced.app`) ne sert qu'à ReVanced Manager (patches, contributeurs) ; intégrer un lecteur YouTube dans l'appli exigerait Internet et l'extraction des flux (contraire aux conditions de YouTube, fragile, peu fiable écran éteint).
 
 ### Mise à jour depuis l'application
-- Paramètres › **Version et mise à jour** › « Télécharger la dernière version (GitHub) » ouvre `https://github.com/ayeonfire/R-veil/releases/latest/download/Horloge.apk` dans le navigateur ; l'utilisateur touche le fichier pour installer par-dessus. Aucune permission ajoutée. L'appli ne peut pas savoir seule qu'une version existe (pas d'Internet).
+- Paramètres › **Version et mise à jour** › « Télécharger la dernière version (GitHub) » ouvre `https://github.com/ayeonfire/R-veil/releases/latest/download/Horloge.apk` dans le navigateur ; l'utilisateur touche le fichier pour installer par-dessus. Depuis la 1.18, l'appli signale une version plus récente (voir « Ajouts 1.18 »).
 
 ### Signature (remplace l'acquis « clé committée »)
 - Le dépôt étant public, l'ancienne `app/reveil.jks` (et son mot de passe) a été exposée : **ne plus jamais l'utiliser**. Nouvelle clé (alias `horloge`, PKCS12) conservée **uniquement** dans les secrets GitHub `SIGNING_KEYSTORE_B64` (base64 du .jks) et `SIGNING_PASSWORD`, et par l'utilisateur hors ligne. La CI la décode dans `app/signing.jks` (ignoré par git). Sans secret : `main` échoue avec un message clair ; une branche compile avec une clé de test (non installable par-dessus).
@@ -158,6 +158,9 @@ Règles tirées de `nextlevelbuilder/ui-ux-pro-max-skill` (MIT ; aucun code repr
 - **Contraste** : texte ≥ 4,5:1, points et icônes porteurs de sens ≥ 3:1. Ne jamais écrire avec `secondary`, `SoftRed`, `SoftGreen` ou `tertiary` directement : passer par `accentText`, `textTint()`, `shapeTint()` (`domain/Contrast.kt`, testé, valable aussi pour les couleurs personnalisées).
 - **Action principale** : `AccentButton`. **Suppression** : `ConfirmDialog`. **Pas d'emoji** comme icône.
 - **TalkBack** : `toggleable` avec un rôle pour les lignes à interrupteur ; une description par jour du calendrier.
+
+### Ajouts 1.18
+- **Nouvelle version** : à l'ouverture, au plus une fois par 24 h, lecture de `releases/latest` (API GitHub, sans clé) ; bandeau « Version X disponible » si elle est strictement plus récente (`domain/AppVersion.kt`, testé). Désactivable. Stockage séparé des alarmes, erreurs ignorées, aucun appel depuis le code du réveil. L'adresse de téléchargement est fixe.
 
 ### Sauvegarde dans le cloud (retenu en 1.13)
 - Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».

@@ -2,6 +2,9 @@
 
 package fr.reveil.app.ui
 
+import android.widget.Toast
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fr.reveil.app.data.UpdateChecker
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -138,6 +141,9 @@ fun AlarmListScreen(
     val bed = remember(data, now) { BedtimePlanner.next(data, now) }
     val warnings = remember(resume, next) { ctx.batteryWarnings(next, now) }
     var askOff by remember { mutableStateOf<Alarm?>(null) }
+    val newVersion by UpdateChecker.available.collectAsStateWithLifecycle()
+    LaunchedEffect(resume, data.settings.updateCheck) { if (data.settings.updateCheck) UpdateChecker.onOpen(ctx) }
+    val showUpdate = data.settings.updateCheck && newVersion != null
 
     // Du réveil le plus proche (en haut) au plus lointain (en bas) ; les alarmes sans prochaine sonnerie à la fin.
     val sorted = remember(data, now) {
@@ -220,9 +226,14 @@ fun AlarmListScreen(
                     val idx = sorted.indexOfFirst { it.id == id }
                     if (idx >= 0) {
                         highlight = id
-                        val base = 1 + (if (!perms.allGood) 1 else 0) + warnings.size + (if (showHint) 1 else 0)
+                        val base = 1 + (if (showUpdate) 1 else 0) + (if (!perms.allGood) 1 else 0) + warnings.size + (if (showHint) 1 else 0)
                         scope.launch { listState.animateScrollToItem(base + idx) }
                     }
+                }
+            }
+            if (showUpdate) item(key = "update") {
+                UpdateCard(newVersion.orEmpty(), onLater = { UpdateChecker.later(ctx) }) {
+                    if (!UpdateChecker.download(ctx)) Toast.makeText(ctx, "Aucun navigateur pour ouvrir le lien", Toast.LENGTH_LONG).show()
                 }
             }
             if (!perms.allGood) item(key = "warn") {
@@ -367,6 +378,28 @@ private fun NextAlarmBanner(next: NextOccurrence.Upcoming?, now: ZonedDateTime, 
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Bandeau discret : une version plus récente est publiée. */
+@Composable
+private fun UpdateCard(version: String, onLater: () -> Unit, onDownload: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(), shape = SquircleShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+            Text("Version $version disponible", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Installez-la par-dessus : vos réveils sont conservés.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onLater) { Text("Plus tard") }
+                TextButton(onClick = onDownload) { Text("Télécharger") }
             }
         }
     }
