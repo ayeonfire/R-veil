@@ -6,7 +6,7 @@ Une seule application, MVVM léger, packages `fr.reveil.app.*` :
   `SnoozePolicy`, `VolumeRamp`, `DataValidator`, `Format`.
 - `data` : `AlarmStore` (JSON atomique), `ConfigCodec` (stockage = export = import), `AudioFiles` (copie locale).
 - `alarm` : `AlarmScheduler` (AlarmManager), `AlarmReceiver`, `SystemEventsReceiver`, `AlarmService` (lecture),
-  `AlarmActivity` (écran de réveil), `NextAlarmDisplay` (notification), `Haptics`, `Notifications`.
+  `AlarmActivity` (écran de réveil), `NextAlarmDisplay`, `TimerNotifier`, `StopwatchNotifier` (notifications), `Haptics`, `Notifications`.
 - `widget` : widget « prochain réveil ». `ui` : écrans Compose, ViewModel, thème.
 
 ## Décisions

@@ -26,8 +26,8 @@ Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), AP
 ## Ajouts version 1.4 (Horloge)
 | Fonction | Statut |
 |---|---|
-| Minuteurs multiples (setAlarmClock, sonnent application fermée) | Implémenté, à valider sur appareil |
-| Chronomètre avec tours (heure réelle, continue application fermée) | Implémenté. Pas de notification pendant la marche |
+| Minuteurs multiples (setAlarmClock, sonnent application fermée), notification à compte à rebours (1.19) | Implémenté, à valider sur appareil |
+| Chronomètre avec tours (heure réelle, continue application fermée) | Implémenté, avec notification (1.19 : aussi sur l'écran verrouillé) |
 | Désactivation « prochaine occurrence seulement » ou complète | Implémenté |
 | « Une semaine sur deux » à alternance continue | Implémenté |
 | Congés au jour le jour (toucher / appui long + glisser), jours forcés, filtres de points | Implémenté |

@@ -47,11 +47,13 @@ object StopwatchNotifier {
         val now = System.currentTimeMillis()
         val elapsed = sw.accumMs + if (sw.startedAt > 0) now - sw.startedAt else 0
         val open = PendingIntent.getActivity(
-            ctx, 50, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            ctx, 50, Intent(ctx, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "stopwatch"), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val b = NotificationCompat.Builder(ctx, Notifications.CH_STOPWATCH)
+        val b = NotificationCompat.Builder(ctx, Notifications.CH_RUNNING)
             .setSmallIcon(R.drawable.ic_stat_alarm)
-            .setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
+            .setOngoing(true).setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
         if (sw.startedAt > 0) {
             b.setContentTitle("Chronomètre en marche")

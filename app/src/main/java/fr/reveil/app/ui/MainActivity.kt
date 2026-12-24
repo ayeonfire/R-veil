@@ -38,10 +38,13 @@ class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     /** Alarme à ouvrir, demandée par « Modifier » dans la notification du prochain réveil. */
     private var openAlarm by mutableStateOf<Int?>(null)
+    /** Onglet à ouvrir (« timers » ou « stopwatch »), demandé par la notification correspondante. */
+    private var openTab by mutableStateOf<String?>(null)
 
     private fun readIntent(i: Intent?) {
         if (i == null || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         if (i.hasExtra(EXTRA_EDIT)) openAlarm = i.getIntExtra(EXTRA_EDIT, 0)
+        i.getStringExtra(EXTRA_TAB)?.takeIf { it == "timers" || it == "stopwatch" }?.let { openTab = it }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -67,17 +70,23 @@ class MainActivity : ComponentActivity() {
             }
             val reduce = remember { reduceMotion() }
             ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex, bgHex = data.settings.bgHex) {
-                CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data, openAlarm) { openAlarm = null } }
+                CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data, openAlarm, openTab) { openAlarm = null; openTab = null } }
             }
         }
     }
 
-    companion object { const val EXTRA_EDIT = "editAlarm" }
+    companion object { const val EXTRA_EDIT = "editAlarm"; const val EXTRA_TAB = "openTab" }
 }
 
 @Composable
-private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, onOpened: () -> Unit) {
+private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, openTab: String?, onOpened: () -> Unit) {
     var route by rememberSaveable { mutableStateOf("list") }
+    LaunchedEffect(openTab) {
+        if (openTab != null) {
+            if (!route.startsWith("edit:") && !route.startsWith("bulk:")) route = openTab
+            onOpened()
+        }
+    }
     LaunchedEffect(openAlarm) {
         if (openAlarm != null) {
             // Une modification déjà en cours n'est jamais abandonnée sans confirmation.

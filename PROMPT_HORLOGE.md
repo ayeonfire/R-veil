@@ -162,6 +162,10 @@ Règles tirées de `nextlevelbuilder/ui-ux-pro-max-skill` (MIT ; aucun code repr
 ### Ajouts 1.18
 - **Nouvelle version** : à l'ouverture, au plus une fois par 24 h, lecture de `releases/latest` (API GitHub, sans clé) ; bandeau « Version X disponible » si elle est strictement plus récente (`domain/AppVersion.kt`, testé). Désactivable. Stockage séparé des alarmes, erreurs ignorées, aucun appel depuis le code du réveil. L'adresse de téléchargement est fixe.
 
+### Ajouts 1.19
+- **Notification des minuteurs** (`TimerNotifier`) : une par minuteur en marche ou en pause, compte à rebours géré par le système, boutons Pause / Reprendre / + 1 min / Réinitialiser. Actions pures dans `domain/TimerActions.kt` (testé), partagées avec l'écran.
+- **Écran verrouillé** : canal `running` (importance normale, sans son) commun aux minuteurs et au chronomètre. Android interdit de relever l'importance d'un canal existant : l'ancien canal `stopwatch` est supprimé.
+
 ### Sauvegarde dans le cloud (retenu en 1.13)
 - Bouton « Sauvegarder dans le cloud » : `ACTION_CREATE_DOCUMENT` (`horloge-sauvegarde.json`), l'utilisateur choisit Drive ou OneDrive dans la liste Android, accès conservé (`takePersistableUriPermission`), fichier réécrit (`"wt"`) à chaque modification. C'est l'application cloud qui l'envoie en ligne : aucune permission Internet. Si OneDrive n'apparaît pas dans la liste de création, il ne prend pas en charge ce mode : utiliser Drive ou « Envoyer vers… ».
 

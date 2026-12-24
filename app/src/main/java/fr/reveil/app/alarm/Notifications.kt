@@ -15,7 +15,9 @@ object Notifications {
     const val CH_BEDTIME = "bedtime"
     const val CH_NEXT2 = "next2"
     const val ID_BEDTIME = 1003
-    const val CH_STOPWATCH = "stopwatch"
+    /** Ancien canal du chronomètre (discret, masqué sur l'écran verrouillé) : supprimé, son importance ne peut pas être relevée. */
+    private const val CH_STOPWATCH_OLD = "stopwatch"
+    const val CH_RUNNING = "running"
     const val ID_STOPWATCH = 1004
     const val CH_SUNRISE = "sunrise"
     const val ID_SUNRISE = 1005
@@ -42,16 +44,19 @@ object Notifications {
             setSound(null, null); enableVibration(false); setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        val sw = NotificationChannel(CH_STOPWATCH, "Chronomètre", NotificationManager.IMPORTANCE_LOW).apply {
-            description = "Chronomètre en cours, avec boutons Pause et Tour"
-            setShowBadge(false)
+        // Comme « Prochain réveil » : importance normale pour l'écran verrouillé, sans son ni vibration.
+        val running = NotificationChannel(CH_RUNNING, "Minuteur et chronomètre", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Minuteurs et chronomètre en cours, avec boutons, aussi sur l'écran verrouillé"
+            setSound(null, null); enableVibration(false); setShowBadge(false)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         val sunrise = NotificationChannel(CH_SUNRISE, "Lever de soleil", NotificationManager.IMPORTANCE_HIGH).apply {
             description = "Écran qui s'éclaircit avant le réveil (sans son)"
             setSound(null, null); enableVibration(false); setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        nm.createNotificationChannels(listOf(ring, next, bed, next2, sw, sunrise))
+        nm.createNotificationChannels(listOf(ring, next, bed, next2, running, sunrise))
+        nm.deleteNotificationChannel(CH_STOPWATCH_OLD)
     }
 
     fun canPost(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled()

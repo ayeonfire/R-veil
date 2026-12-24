@@ -39,12 +39,14 @@ class AlarmReceiver : BroadcastReceiver() {
         }
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, Int.MIN_VALUE)
         if (id == Int.MIN_VALUE) return
+        if (TimerNotifier.handle(context, intent.action, id)) return
         when (intent.action) {
             AlarmScheduler.ACTION_TIMER -> {
                 val t = store.data.value.timers.firstOrNull { it.id == id }
                 AlarmService.start(context, AlarmScheduler.timerRingId(id), 0)
                 store.update { d -> d.copy(timers = d.timers.map { if (it.id == id) it.copy(running = false, endsAt = 0, pausedMs = 0) else it }) }
                 EventLog.add(context, "Minuteur terminé : ${t?.label?.ifBlank { null } ?: "minuteur $id"}")
+                runCatching { TimerNotifier.refresh(context) } // la sonnerie, déjà lancée, a sa propre notification
             }
             AlarmScheduler.ACTION_FIRE, AlarmScheduler.ACTION_BACKUP_FIRE -> {
                 val occurrence = intent.getLongExtra(AlarmScheduler.EXTRA_OCCURRENCE, System.currentTimeMillis())

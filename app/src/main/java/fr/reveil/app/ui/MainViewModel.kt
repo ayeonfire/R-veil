@@ -13,6 +13,7 @@ import fr.reveil.app.data.CalendarSync
 import fr.reveil.app.data.ConfigCodec
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.domain.OnceDate
+import fr.reveil.app.domain.TimerActions
 import fr.reveil.app.domain.resolved
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
@@ -98,8 +99,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ----- Minuteurs -----
-    private fun updateTimers(t: (TimerItem) -> TimerItem, id: Int) {
-        store.update { d -> d.copy(timers = d.timers.map { if (it.id == id) t(it) else it }) }
+    private fun updateTimers(t: (AppData) -> AppData) {
+        store.update(t)
         AlarmScheduler.rescheduleAll(ctx)
     }
 
@@ -109,27 +110,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (start) timerStart(id) else AlarmScheduler.rescheduleAll(ctx)
     }
 
-    fun timerStart(id: Int) {
-        val now = System.currentTimeMillis()
-        updateTimers({ t ->
-            if (t.running) t else t.copy(running = true, endsAt = now + (if (t.pausedMs > 0) t.pausedMs else t.durationMs), pausedMs = 0)
-        }, id)
-    }
-
-    fun timerPause(id: Int) {
-        val now = System.currentTimeMillis()
-        updateTimers({ t -> if (!t.running) t else t.copy(running = false, pausedMs = maxOf(1, t.endsAt - now), endsAt = 0) }, id)
-    }
-
-    fun timerReset(id: Int) = updateTimers({ it.copy(running = false, endsAt = 0, pausedMs = 0) }, id)
-
-    fun timerAddMinute(id: Int) = updateTimers({ t ->
-        when {
-            t.running -> t.copy(endsAt = t.endsAt + 60_000, durationMs = t.durationMs + 60_000)
-            t.pausedMs > 0 -> t.copy(pausedMs = t.pausedMs + 60_000, durationMs = t.durationMs + 60_000)
-            else -> t.copy(durationMs = t.durationMs + 60_000)
-        }
-    }, id)
+    fun timerStart(id: Int) = updateTimers { TimerActions.start(it, id, System.currentTimeMillis()) }
+    fun timerPause(id: Int) = updateTimers { TimerActions.pause(it, id, System.currentTimeMillis()) }
+    fun timerReset(id: Int) = updateTimers { TimerActions.reset(it, id) }
+    fun timerAddMinute(id: Int) = updateTimers { TimerActions.addMinute(it, id) }
 
     fun timerDelete(id: Int) {
         store.update { d -> d.copy(timers = d.timers.filterNot { it.id == id }) }

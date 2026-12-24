@@ -1,0 +1,44 @@
+package fr.reveil.app
+
+import fr.reveil.app.domain.TimerActions
+import fr.reveil.app.model.AppData
+import fr.reveil.app.model.TimerItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TimerActionsTest {
+    private val now = 1_000_000L
+    private val idle = AppData(timers = listOf(TimerItem(1, "Pâtes", 600_000), TimerItem(2, "", 60_000)))
+
+    @Test fun pause_then_resume_keeps_remaining_time() {
+        val run = TimerActions.start(idle, 1, now)
+        assertEquals(now + 600_000, run.timers[0].endsAt)
+        val paused = TimerActions.pause(run, 1, now + 200_000)
+        assertEquals(400_000L, paused.timers[0].pausedMs)
+        assertEquals(now + 900_000, TimerActions.start(paused, 1, now + 500_000).timers[0].endsAt)
+        assertEquals(idle.timers[1], paused.timers[1])
+    }
+
+    @Test fun double_tap_or_deleted_timer_changes_nothing() {
+        val run = TimerActions.start(idle, 1, now)
+        assertEquals(run, TimerActions.start(run, 1, now + 5_000))
+        val paused = TimerActions.pause(run, 1, now + 5_000)
+        assertEquals(paused, TimerActions.pause(paused, 1, now + 9_000))
+        assertEquals(idle, TimerActions.pause(idle, 99, now))
+    }
+
+    @Test fun only_running_or_paused_timers_are_visible() {
+        assertTrue(TimerActions.visible(idle, now).isEmpty())
+        val run = TimerActions.start(idle, 1, now)
+        assertEquals(listOf(1), TimerActions.visible(run, now).map { it.id })
+        assertTrue(TimerActions.visible(run, now + 600_000).isEmpty()) // terminé : la sonnerie prend le relais
+        val paused = TimerActions.pause(run, 1, now + 1)
+        assertEquals(listOf(1), TimerActions.visible(paused, now + 9_000_000).map { it.id })
+        assertTrue(TimerActions.visible(TimerActions.reset(paused, 1), now).isEmpty())
+    }
+
+    @Test fun add_minute_moves_the_end() {
+        assertEquals(now + 660_000, TimerActions.addMinute(TimerActions.start(idle, 1, now), 1).timers[0].endsAt)
+    }
+}
