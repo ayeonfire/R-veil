@@ -1,0 +1,4 @@
+('minuteur sonne', True, ['AudioPlaybackConfiguration piid:111 deviceId:2 type:android.media.MediaPlayer u/pid:10192/4513 state:started attr:AudioAttributes: usage=USAGE_ALARM content=CONTENT_TYPE_SONIFICATION flags=0x800 tags='], 'rail', None)
+('minuteur arrêté en un appui', False)
+('minuteur sonne, écran allumé', True)
+('arrêté depuis la notification', False)
