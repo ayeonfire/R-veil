@@ -196,7 +196,7 @@ private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, 
                 SlideTrack()
                 Spacer(Modifier.height(16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RingTheme.entries.forEach { r -> FilterChip(selected = r == t, onClick = { t = r }, label = { Text(ringThemeLabel(r)) }) }
+                    RingTheme.entries.forEach { r -> FilterChip(selected = r == t, onClick = { t = r }, label = { Text(ringThemeLabel(r), color = if (r == t) Color.Unspecified else Color.White) }) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AccentButton(onClick = { vm.updateSettings { it.copy(ringTheme = t) }; onClose() }) { Text("Choisir ce fond") }
