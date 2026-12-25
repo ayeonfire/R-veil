@@ -54,9 +54,7 @@ def sw(t):
     b=[int(v) for v in re.findall(r'\d+',re.search(r'bounds="([^"]*)"',e)[1])]; return (b[0]+b[2])//2,(b[1]+b[3])//2,'checked="true"' in e
 seed(); shot('accueil')
 x,y,av=sw('Réveil Week-end'); sh(f'input tap {x} {y}'); time.sleep(2); _,_,ap=sw('Réveil Week-end'); print('interrupteur',av,'->',ap); shot('allume')
-tap('Paramètres'); tap('Ma journée'); time.sleep(1); shot('reglage')
-sh('settings put global animator_duration_scale 10'); seed()
-x,y,_=sw('Réveil Week-end'); sh(f'input tap {x} {y}')
-for k in range(7): shot(f'mouvement{k}')
-sh('settings put global animator_duration_scale 0'); seed(ambiance='AUBE'); shot('aube'); seed(theme='DARK'); shot('sombre'); tap('Minuteur'); shot('minuteur')
+sh('settings put global animator_duration_scale 1; settings put global transition_animation_scale 1; settings put global window_animation_scale 1'); seed()
+x,y,_=sw('Réveil Week-end')
+p=subprocess.Popen(['adb','shell','screenrecord --time-limit 6 /sdcard/v.mp4']); time.sleep(2.5); sh(f'input tap {x} {y}'); p.wait(); time.sleep(1); adb('pull','/sdcard/v.mp4','out/v.mp4')
 open('out/crash.txt','w').write(adb('logcat','-d','-s','AndroidRuntime:E').stdout)
