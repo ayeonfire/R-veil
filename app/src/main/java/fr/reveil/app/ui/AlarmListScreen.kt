@@ -148,6 +148,14 @@ fun AlarmListScreen(
             compareBy<Alarm>({ nextMap[it.id] == null }, { nextMap[it.id] ?: Instant.MAX }, { it.minuteOfDay }),
         )
     }
+    // Le reclassement attend la fin du mouvement de l'interrupteur, sinon la ligne part pendant qu'il bouge.
+    val order = sorted.map { it.id }
+    var shownOrder by remember { mutableStateOf(order) }
+    LaunchedEffect(order) {
+        if (order.toSet() == shownOrder.toSet()) delay(450)
+        shownOrder = order
+    }
+    val rows = sorted.sortedBy { a -> shownOrder.indexOf(a.id).let { if (it < 0) Int.MAX_VALUE else it } }
     val blocked = data.alarms.count { it.enabled && nextMap[it.id] == null }
 
     var selected by remember { mutableStateOf(setOf<Int>()) }
@@ -253,7 +261,7 @@ fun AlarmListScreen(
                     }
                 }
             }
-            itemsIndexed(sorted, key = { _, a -> a.id }) { i, a ->
+            itemsIndexed(rows, key = { _, a -> a.id }) { i, a ->
                 AlarmRow(
                     a, data, now, first = i == 0, blocked = a.enabled && nextMap[a.id] == null, selecting = selecting, isSelected = a.id in selected,
                     onClick = { if (selecting) selected = if (a.id in selected) selected - a.id else selected + a.id else onOpen(a.id) },
