@@ -123,7 +123,7 @@ fun EditAlarmScreen(
     var confirmExit by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     val dirty = a != initial
-    val eff = a.resolved() // date automatique de l'alarme « une fois »
+    val eff = a.resolved() // date automatique de l'alarme « une fois »
     BackHandler(enabled = dirty) { confirmExit = true }
     val next = remember(eff, data) {
         NextOccurrence.next(eff.copy(enabled = true), ZonedDateTime.now(), data.settings.region, data.exceptionsFor(a))
@@ -173,7 +173,7 @@ fun EditAlarmScreen(
                         Text("Semaines paires : ${times(a.evenWeek)}", style = MaterialTheme.typography.headlineSmall)
                         Text("Semaines impaires : ${times(a.oddWeek)}", style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Les heures se règlent jour par jour dans « Planification » ci-dessous.",
+                            "Les heures se règlent jour par jour dans « Planification » ci-dessous.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
@@ -225,7 +225,7 @@ fun EditAlarmScreen(
         }
     }
     if (confirmDelete) ConfirmDialog(
-        "Supprimer ce réveil ?", "« ${a.label.ifBlank { Format.minutes(a.minuteOfDay) }} » et ses exceptions seront supprimés.", "Supprimer",
+        "Supprimer ce réveil ?", "« ${a.label.ifBlank { Format.minutes(a.minuteOfDay) }} » et ses exceptions seront supprimés.", "Supprimer",
         onDismiss = { confirmDelete = false },
     ) { onDelete(a.id) }
     if (showTime) TimeDialog(a.minuteOfDay, onDismiss = { showTime = false }) { a = a.copy(minuteOfDay = it) }
@@ -274,7 +274,7 @@ fun BulkEditScreen(ids: Set<Int>, data: AppData, onApply: (base: Alarm, edited: 
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Point de départ : les réglages de « ${base.label.ifBlank { Format.minutes(base.minuteOfDay) }} ». " +
+                "Point de départ : les réglages de « ${base.label.ifBlank { Format.minutes(base.minuteOfDay) }} ». " +
                     "Seules les sections que vous changez seront recopiées ; l'heure, les jours et le nom de chaque alarme ne bougent pas.",
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -499,7 +499,7 @@ private fun PlaylistEditor(a: Alarm, onChange: (Alarm) -> Unit) {
     )
     Text(
         "Le téléphone vibre et laisse 8 s à la playlist pour démarrer ; sans musique, la sonnerie du téléphone prend le relais, " +
-            "et elle reprend si la musique s'arrête. Le volume Médias suit la montée du volume. En « Ne pas déranger », " +
+            "et elle reprend si la musique s'arrête. Le volume Médias suit la montée du volume. En « Ne pas déranger », " +
             "la sonnerie du téléphone sonne directement.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -567,7 +567,7 @@ private fun VolumeEditor(a: Alarm, onChange: (Alarm) -> Unit, onTest: (() -> Uni
     CurvePreview(a, Modifier.fillMaxWidth().height(110.dp))
     RampPreview(a)
     Text(
-        "100 % correspond au volume « Alarme » du téléphone. Le réveil ne le modifie pas, sauf s'il est à zéro : " +
+        "100 % correspond au volume « Alarme » du téléphone. Le réveil ne le modifie pas, sauf s'il est à zéro : " +
             "il est alors réglé à 50 % le temps de la sonnerie.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -613,7 +613,7 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, showList: Boolean = true, 
     ) { onChange(a.copy(skipHolidays = it)) }
     val once = showList && a.mode == ScheduleMode.ONCE
     if (once) Text(
-        "Un réveil « Une fois » sonne même pendant vos congés et les absences de l'agenda.",
+        "Un réveil « Une fois » sonne même pendant vos congés et les absences de l'agenda.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     if (data.settings.calendarSyncEnabled && !once) ToggleRow(
@@ -689,6 +689,6 @@ private fun RampPreview(a: Alarm) {
         LinearProgressIndicator(progress = { level.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
         Text("Volume : ${(level * 100).toInt()} % (durée du test : progression + 3 s)", style = MaterialTheme.typography.bodySmall)
     } else {
-        Text("L'écoute utilise le volume « Alarme » actuel du téléphone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("L'écoute utilise le volume « Alarme » actuel du téléphone.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

@@ -75,7 +75,7 @@ private fun buildChecks(ctx: Context, data: AppData, perms: PermissionState, now
         val am = ctx.getSystemService(AudioManager::class.java)
         val v = am.getStreamVolume(AudioManager.STREAM_ALARM)
         val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
-        out += Check("Volume « Alarme » du téléphone", v > 0, "$v / $max" + if (v == 0) " : sera relevé à 50 % pendant la sonnerie" else "")
+        out += Check("Volume « Alarme » du téléphone", v > 0, "$v / $max" + if (v == 0) " : sera relevé à 50 % pendant la sonnerie" else "")
     }
     runCatching {
         val bm = ctx.getSystemService(BatteryManager::class.java)
@@ -91,12 +91,12 @@ private fun buildChecks(ctx: Context, data: AppData, perms: PermissionState, now
         val next = NextOccurrence.nextForAlarm(a, data, now)
         val name = a.label.ifBlank { Format.minutes(a.minuteOfDay) }
         if (next == null) {
-            out += Check("Alarme « $name »", false, "Activée mais ne sonnera pas : " + NextOccurrence.blockedReason(a, now, data.settings.region, data.exceptionsFor(a)))
+            out += Check("Alarme « $name »", false, "Activée mais ne sonnera pas : " + NextOccurrence.blockedReason(a, now, data.settings.region, data.exceptionsFor(a)))
         } else {
             val reg = AlarmScheduler.isRegistered(ctx, a.id)
             val bk = AlarmScheduler.isBackupRegistered(ctx, a.id)
             out += Check(
-                "Alarme « $name »", reg,
+                "Alarme « $name »", reg,
                 "Prochaine : ${Format.dayLabel(next.toLocalDate())} à ${Format.time(next)}\n" +
                     (if (reg) "Enregistrée dans le système ✔" else "NON enregistrée dans le système ✘") +
                     (if (bk) " · secours ✔" else " · secours ✘"),
@@ -104,7 +104,7 @@ private fun buildChecks(ctx: Context, data: AppData, perms: PermissionState, now
             )
         }
         if (a.sound == SoundSource.FILE && (a.soundUri == null || !File(a.soundUri).exists())) {
-            out += Check("Son de « $name »", false, "Fichier audio introuvable : la sonnerie du téléphone sera utilisée.")
+            out += Check("Son de « $name »", false, "Fichier audio introuvable : la sonnerie du téléphone sera utilisée.")
         }
     }
 

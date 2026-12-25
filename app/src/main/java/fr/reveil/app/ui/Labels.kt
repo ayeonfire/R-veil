@@ -98,7 +98,11 @@ fun alarmLine(a: Alarm): String {
         ).joinToString(", ")
         ScheduleMode.ONCE -> Format.minutes(a.minuteOfDay) + (a.onceDate?.let { runCatching { ", " + Format.shortDate(LocalDate.parse(it)) }.getOrNull() } ?: "")
         ScheduleMode.WEEKLY -> "${Format.minutes(a.minuteOfDay)}, ${Format.days(a.weekDays).replaceFirstChar { it.lowercase() }}" + if (a.everyOtherWeek) ", 1 semaine sur 2" else ""
-        ScheduleMode.DATES -> "${Format.minutes(a.minuteOfDay)}, ${a.dates.size} date(s) précise(s)"
+        ScheduleMode.DATES -> "${Format.minutes(a.minuteOfDay)}, " + when (a.dates.size) {
+            0 -> "aucune date"
+            1 -> runCatching { Format.shortDate(LocalDate.parse(a.dates.first())) }.getOrDefault("1 date")
+            else -> "${a.dates.size} dates choisies"
+        }
     }
 }
 
