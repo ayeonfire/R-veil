@@ -73,7 +73,7 @@ fun NoRingScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
             Section("Congés", if (leave.isEmpty()) "Aucun" else "${leave.size} jour(s) : ${ranges(leave)}") {
-                Text("Aucun réveil ces jours-là, sauf les réveils « Une fois ».", style = MaterialTheme.typography.bodyMedium)
+                Text("Aucun réveil ces jours-là, sauf les réveils « Une fois ».", style = MaterialTheme.typography.bodyMedium)
                 if (leave.isNotEmpty()) {
                     Text(ranges(leave), style = MaterialTheme.typography.bodyMedium, color = muted)
                     TextButton(onClick = { clear = ExceptionKind.SKIP }) { Text("Effacer tous les congés") }
@@ -151,7 +151,7 @@ private fun PeriodDialog(onDismiss: () -> Unit, onSave: (LocalDate, LocalDate) -
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DateRange(start, end) { a, b -> start = a; end = b }
-                Text(if (n > 366) "Un an au maximum." else "$n jour(s) sans réveil, sauf les réveils « Une fois ».", style = MaterialTheme.typography.bodyMedium)
+                Text(if (n > 366) "Un an au maximum." else "$n jour(s) sans réveil, sauf les réveils « Une fois ».", style = MaterialTheme.typography.bodyMedium)
             }
         },
         confirmButton = { TextButton(enabled = n <= 366, onClick = { onSave(start, end) }) { Text("Ajouter") } },

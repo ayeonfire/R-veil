@@ -217,7 +217,7 @@ private fun SelectionPanel(data: AppData, vm: MainViewModel, days: List<LocalDat
             Text(
                 when {
                     states.size > 1 -> "Ces jours ont des réglages différents ; un bouton les applique à tous."
-                    states.first() == ExceptionKind.SKIP -> "Congé : aucun réveil, sauf « Une fois »."
+                    states.first() == ExceptionKind.SKIP -> "Congé : aucun réveil, sauf « Une fois »."
                     states.first() == ExceptionKind.FORCE -> "Forcé : tous les réveils actifs sonnent, même un jour férié ou hors de leurs jours."
                     else -> "Règles habituelles de chaque réveil."
                 },

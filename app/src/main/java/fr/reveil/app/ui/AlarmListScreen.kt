@@ -69,6 +69,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -291,7 +292,7 @@ fun AlarmListScreen(
         val n = NextOccurrence.nextForAlarm(a, data, now)
         AlertDialog(
             onDismissRequest = { askOff = null },
-            title = { Text("Désactiver « ${a.label.ifBlank { Format.minutes(a.minuteOfDay) }} » ?") },
+            title = { Text("Désactiver « ${a.label.ifBlank { Format.minutes(a.minuteOfDay) }} » ?") },
             text = {
                 Text(
                     (n?.let { "Prochaine sonnerie : ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}.\n\n" } ?: "") +
@@ -320,7 +321,7 @@ private fun Context.batteryWarnings(next: NextOccurrence.Upcoming?, now: ZonedDa
             out += "Batterie à $level % : branchez le téléphone, il pourrait s'éteindre avant le réveil."
         }
         if (getSystemService(PowerManager::class.java).isPowerSaveMode && next != null) {
-            out += "Économiseur de batterie actif : les alarmes sonnent quand même, mais vérifiez que l'application reste « sans restriction »."
+            out += "Économiseur de batterie actif : les alarmes sonnent quand même, mais vérifiez que l'application reste « sans restriction »."
         }
     }
     return out
@@ -354,14 +355,14 @@ private fun NextHero(
     val boxed = LocalAmbiance.current == Ambiance.CLASSIQUE
     val muted = if (boxed) cs.onSecondaryContainer else cs.onSurfaceVariant
     Surface(
-        Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = SquircleShape(28.dp),
+        Modifier.fillMaxWidth().padding(bottom = 12.dp), shape = if (boxed) SquircleShape(28.dp) else RectangleShape,
         color = if (boxed) cs.secondaryContainer else Color.Transparent, contentColor = if (boxed) cs.onSecondaryContainer else cs.onBackground,
     ) {
         Column(if (boxed) Modifier.padding(16.dp) else Modifier) {
             if (next == null) {
                 Text("Aucun réveil programmé", Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.headlineSmall)
             } else {
-                Column(Modifier.fillMaxWidth().clip(SquircleShape(16.dp)).clickable(onClickLabel = "Modifier ce réveil", onClick = onOpen)) {
+                Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Modifier ce réveil", onClick = onOpen)) {
                     Text(Format.dayLabel(next.at.toLocalDate()).replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.titleMedium)
                     // Taille fixe en dp : déjà très grande, elle ne doit pas déborder avec une grande police système.
                     val size = with(LocalDensity.current) { 108.dp.toSp() }
@@ -427,17 +428,19 @@ private fun DayRow(data: AppData, onClick: () -> Unit) {
 @Composable
 private fun QuickTimers(durations: List<Int>, onStart: (Int) -> Unit, onOther: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    Column(Modifier.padding(top = 16.dp)) {
-        Text("Lancer un minuteur", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            @Composable
-            fun tile(label: String, spoken: String, accent: Boolean, onClick: () -> Unit) = Box(
-                Modifier.widthIn(min = 80.dp).heightIn(min = 60.dp).clip(SquircleShape(18.dp)).background(if (accent) cs.secondary else cs.surfaceVariant)
-                    .clickable(role = Role.Button, onClickLabel = spoken, onClick = onClick).padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (accent) cs.onSecondary else cs.onSurface, fontWeight = FontWeight.Medium, fontSize = 17.sp) }
-            durations.forEach { sec -> tile(fmtQuick(sec), "Lancer le minuteur", true) { onStart(sec) } }
-            tile("Autre", "Ouvrir les minuteurs", false, onOther)
+    Column(Modifier.padding(top = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Lancer un minuteur", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+            TextButton(onClick = onOther) { Text("Autre durée", color = linkColor()) }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            durations.forEach { sec ->
+                Box(
+                    Modifier.widthIn(min = 80.dp).heightIn(min = 60.dp).clip(SquircleShape(18.dp)).background(cs.secondary)
+                        .clickable(role = Role.Button, onClickLabel = "Lancer le minuteur") { onStart(sec) }.padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) { Text(fmtQuick(sec), color = cs.onSecondary, fontWeight = FontWeight.Medium, fontSize = 17.sp) }
+            }
         }
     }
 }
@@ -559,7 +562,7 @@ private fun AlarmRow(
             if (!selecting) Switch(
                 modifier = Modifier.padding(start = 12.dp).semantics { contentDescription = "Réveil ${a.label.ifBlank { alarmLine(a) }}" },
                 checked = a.enabled, onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = cs.secondary),
+                colors = SwitchDefaults.colors(checkedTrackColor = cs.secondary, checkedThumbColor = cs.surface),
             )
         }
     }

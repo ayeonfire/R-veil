@@ -175,8 +175,8 @@ private fun ReliabilityPage(data: AppData, vm: MainViewModel, onBack: () -> Unit
             PermRow("Batterie sans restriction", perms.batteryUnrestricted, "Recommandé, surtout sur Realme.") { SystemScreens.open(ctx, SystemScreens.battery(ctx)) }
             OutlinedButton(shape = ButtonShape, onClick = { SystemScreens.open(ctx, SystemScreens.appDetails(ctx)) }) { Text("Ouvrir les réglages de l'application") }
             Text(
-                "Realme (Realme UI) : dans les réglages de l'application, ouvrez « Utilisation de la batterie » puis choisissez " +
-                    "« Autoriser l'activité en arrière-plan » / « Sans restriction ». Activez « Démarrage automatique » " +
+                "Realme (Realme UI) : dans les réglages de l'application, ouvrez « Utilisation de la batterie » puis choisissez " +
+                    "« Autoriser l'activité en arrière-plan » / « Sans restriction ». Activez « Démarrage automatique » " +
                     "(Paramètres › Applications › Gestion des applications › Réveil). Autorisez toutes les notifications, " +
                     "y compris sur l'écran de verrouillage. Dans la vue des applications récentes, verrouillez Réveil (icône cadenas). " +
                     "Les intitulés exacts varient selon la version.",
@@ -190,9 +190,9 @@ private fun ReliabilityPage(data: AppData, vm: MainViewModel, onBack: () -> Unit
             LabeledSlider("Arrêt automatique après (0 = jamais)", s.autoStopMinutes, 0..30, " min") { m -> vm.updateSettings { it.copy(autoStopMinutes = m) } }
         }
         Group("Avant le réveil") {
-            ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,
+            ToggleRow("Notification « prochain réveil » (≤ 24 h)", s.showNextAlarm24h,
                 subtitle = "Visible aussi écran verrouillé, avec compte à rebours système") { v -> vm.updateSettings { it.copy(showNextAlarm24h = v) } }
-            Text("Dépliez-la pour ignorer, décaler de 15 min ou modifier le réveil. « Ignorer » et « + 15 min » ne touchent que cette sonnerie.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Dépliez-la pour ignorer, décaler de 15 min ou modifier le réveil. « Ignorer » et « + 15 min » ne touchent que cette sonnerie.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Group("Vérifier") {
             AccentButton(modifier = Modifier.fillMaxWidth(), onClick = { vm.scheduleTestIn(60); onMessage("Un réveil de test sonnera dans 1 minute. Verrouillez le téléphone et patientez.") }) { Text("Tester : sonner dans 1 minute") }
@@ -286,7 +286,7 @@ private fun AmbianceTile(a: Ambiance, on: Boolean, modifier: Modifier, onClick: 
 private fun TemplateGroup(data: AppData, vm: MainViewModel) = Group("Nouveaux réveils") {
     val t = data.settings.alarmTemplate
     Text(
-        if (t == null) "Réglages d'origine. Pour changer, ouvrez une alarme et touchez « Utiliser ces réglages pour les nouvelles alarmes »."
+        if (t == null) "Réglages d'origine. Pour changer, ouvrez une alarme et touchez « Utiliser ces réglages pour les nouvelles alarmes »."
         else "Les nouvelles alarmes reprennent les réglages d'un modèle : ${Format.minutes(t.minuteOfDay)}, ${t.soundName ?: "sonnerie du téléphone"}, " +
             "volume ${t.volumeStart} → ${t.volumeEnd} %, relance ${if (t.snoozeEnabled) "${t.snoozeMinutes} min" else "désactivée"}.",
         style = MaterialTheme.typography.bodyMedium,
@@ -334,11 +334,11 @@ private fun ProfilesGroup(data: AppData, vm: MainViewModel) {
         val off = data.alarms.filter { it.enabled && it.id !in p.alarmIds }
         val on = data.alarms.filter { !it.enabled && it.id in p.alarmIds }
         ConfirmDialog(
-            "Appliquer « ${p.name} » ?", "Seront activés : ${names(on)}.\nSeront désactivés : ${names(off)}.", "Appliquer", onDismiss = { apply = null },
+            "Appliquer « ${p.name} » ?", "Seront activés : ${names(on)}.\nSeront désactivés : ${names(off)}.", "Appliquer", onDismiss = { apply = null },
         ) { vm.applyProfile(p.id) }
     }
     delete?.let { p ->
-        ConfirmDialog("Supprimer le profil « ${p.name} » ?", "Ses réveils ne sont pas supprimés.", "Supprimer", onDismiss = { delete = null }) { vm.deleteProfile(p.id) }
+        ConfirmDialog("Supprimer le profil « ${p.name} » ?", "Ses réveils ne sont pas supprimés.", "Supprimer", onDismiss = { delete = null }) { vm.deleteProfile(p.id) }
     }
 }
 
@@ -365,7 +365,7 @@ private fun ManualBackupGroup(vm: MainViewModel, onMessage: (String) -> Unit) {
             }.onFailure { onMessage("Partage impossible : ${it.message}") }
         }) { Text("Envoyer la sauvegarde vers… (OneDrive, e-mail…)") }
         OutlinedButton(shape = ButtonShape, onClick = { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }) { Text("Importer une configuration") }
-        Text("« Envoyer vers… » ouvre la liste de partage Android : choisissez OneDrive (ou tout autre service installé). L'export contient alarmes, congés, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
+        Text("« Envoyer vers… » ouvre la liste de partage Android : choisissez OneDrive (ou tout autre service installé). L'export contient alarmes, congés, exceptions et réglages, aucun secret. Les fichiers audio ne sont pas inclus : à re-sélectionner après import.",
             style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -390,7 +390,7 @@ private fun AboutPage(data: AppData, vm: MainViewModel, onBack: () -> Unit, onMe
                     checking = false
                     onMessage(when {
                         !ok -> "Vérification impossible : pas de connexion, ou GitHub ne répond pas."
-                        UpdateChecker.available.value != null -> "Version ${UpdateChecker.available.value} disponible : touchez « Télécharger la dernière version »."
+                        UpdateChecker.available.value != null -> "Version ${UpdateChecker.available.value} disponible : touchez « Télécharger la dernière version »."
                         else -> "Vous avez la dernière version (${BuildConfig.VERSION_NAME})."
                     })
                 }
@@ -468,8 +468,8 @@ fun CalendarSkipSettings(data: AppData, vm: MainViewModel) {
             AccentButton(onClick = { launcher.launch(android.Manifest.permission.READ_CALENDAR) }) { Text("Autoriser la lecture de l'agenda") }
             return@Column
         }
-        Text("Pour chaque agenda : « Mots-clés » = seuls les événements dont le titre contient un mot ci-dessous ; " +
-            "« Tous les événements » = chaque événement de cet agenda (ex. un agenda « Absent »).", style = MaterialTheme.typography.bodySmall)
+        Text("Pour chaque agenda : « Mots-clés » = seuls les événements dont le titre contient un mot ci-dessous ; " +
+            "« Tous les événements » = chaque événement de cet agenda (ex. un agenda « Absent »).", style = MaterialTheme.typography.bodySmall)
         if (calendars.isEmpty()) Text("Aucun agenda trouvé. Vérifiez que Google Agenda est synchronisé.")
         calendars.forEach { c ->
             Text("${c.name} (${c.account})", style = MaterialTheme.typography.bodyMedium)
@@ -507,7 +507,7 @@ private fun MusicGroup(data: AppData, vm: MainViewModel) {
         }
         Text(
             "La liste contient les noms de package réels des applications installées sur ce téléphone : c'est la façon fiable de trouver le bon. " +
-                "Dans les réglages Android de l'application, activez aussi « Ouvrir par défaut » pour les liens music.youtube.com.",
+                "Dans les réglages Android de l'application, activez aussi « Ouvrir par défaut » pour les liens music.youtube.com.",
             style = MaterialTheme.typography.bodySmall,
         )
     }
