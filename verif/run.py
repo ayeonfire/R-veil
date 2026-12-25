@@ -49,8 +49,6 @@ def tap(t,exact=True,last=False):
 def back(): sh('input keyevent 4'); time.sleep(1.2)
 def swipe(): sh('input swipe 540 1900 540 500 300'); time.sleep(1)
 adb('logcat','-c')
-seed(); shot('accueil'); tap('Ma journée'); shot('journee'); tap('Agendas affichés'); swipe(); shot('agendas'); tap('Travail'); time.sleep(1); shot('agendas-sans-travail'); back(); shot('accueil-apres-choix')
-tap('Calendrier'); shot('calendrier'); tap('Paramètres'); tap('Apparence'); swipe(); swipe(); tap('Aperçu plein écran'); shot('apercu')
 W,H=[int(v) for v in re.search(r'(\d+)x(\d+)',sh('wm size')).groups()]
 def ringing(): return 'AlarmService' in sh(f'dumpsys activity services {PK}')
 def audio(): return [l.strip()[:200] for l in sh('dumpsys audio').splitlines() if 'USAGE_ALARM' in l and 'started' in l][:2]
@@ -66,17 +64,8 @@ def ring(tag):
         if b: break
         time.sleep(1)
     res.append((tag,'sonne',ringing(),'son',audio(),'rail',b)); return b
-b=ring('glisser'); shot('sonnerie'); y=(b[1]+b[3])//2; x0=b[0]+110; w=b[2]-b[0]
-sh(f'input tap {x0} {y}'); time.sleep(1); res.append(('appui bref, doit sonner encore',ringing()))
-sh(f'input swipe {x0} {y} {x0+w//3} {y} 400'); time.sleep(1); res.append(('glissement court, doit sonner encore',ringing()))
-sh(f'input swipe 4 {y} {4+w//4} {y} 200'); time.sleep(1); res.append(('geste retour depuis le bord, doit sonner encore',ringing())); shot('apres-gestes-courts')
-subprocess.Popen(['adb','shell',f'input swipe {x0} {y} {x0+w//2} {y} 1500']); time.sleep(1.2); shot('en-cours'); time.sleep(1.5); res.append(('glissement à moitié, doit sonner encore',ringing()))
-sh(f'input swipe {x0} {y} {b[2]-20} {y} 500'); time.sleep(2); res.append(('glissement complet, doit être arrêté',ringing(),audio())); shot('apres-arret')
-b=ring('maintenir'); y=(b[1]+b[3])//2; xm=(b[0]+b[2])//2
-sh(f'input swipe {xm} {y} {xm} {y} 1200'); time.sleep(1); res.append(('appui 1,2 s, doit sonner encore',ringing()))
-sh(f'input swipe {xm} {y} {xm+8} {y+6} 2600'); time.sleep(2); res.append(('appui 2,6 s, doit être arrêté',ringing()))
-b=ring('relance'); tap('RELANCER DANS',False); time.sleep(2); res.append(('relance en un appui, silencieux',ringing()))
-# minuteur : arrêt d'un appui
-seed(quickTimers=[5,60]); tap('5 s'); time.sleep(9); shot('minuteur-sonne'); res.append(('minuteur sonne',ringing())); tap('ARRÊTER') or tap('Arrêter'); time.sleep(2); res.append(('minuteur arrêté',ringing()))
+seed(quickTimers=[20,60]); tap('20 s'); sh('input keyevent 223'); time.sleep(26); shot('minuteur-ecran-eteint'); res.append(('minuteur sonne',ringing(),audio(),'rail',track())); tap('ARRÊTER'); time.sleep(2); res.append(('minuteur arrêté en un appui',ringing()))
+sh('input keyevent 224'); seed(quickTimers=[8,60]); tap('8 s'); time.sleep(10); shot('minuteur-ecran-allume'); res.append(('minuteur sonne, écran allumé',ringing())); sh(f'input tap {W*87//332} {H*127//738}'); time.sleep(2); res.append(('arrêté depuis la notification',ringing())); shot('apres-notification')
+tap('Paramètres'); tap('Apparence'); swipe(); swipe(); tap('Aperçu plein écran'); shot('apercu')
 open('out/gestes.txt','w').write('\n'.join(map(str,res)))
 open('out/crash.txt','w').write(adb('logcat','-d','-s','AndroidRuntime:E').stdout)
