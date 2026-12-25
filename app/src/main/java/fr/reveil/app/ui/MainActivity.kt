@@ -164,7 +164,6 @@ private fun App(vm: MainViewModel, data: AppData, openAlarm: Int?, openTab: Stri
                     onAdd = { open("edit:new") },
                     onSettings = { open(SettingsPage.HUB) },
                     onDay = { open("day") },
-                    onTimers = { tab("timers") },
                     onToggle = vm::setEnabled,
                     onSkipNext = vm::skipNext,
                     onBulk = vm::bulk,
