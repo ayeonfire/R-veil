@@ -41,7 +41,7 @@ Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), AP
 ## Refonte 2.0
 | Fonction | Statut |
 |---|---|
-| Accueil : prochain réveil, sauter / décaler avec annulation, raison d'un jour silencieux, minuteurs rapides | Implémenté, à valider sur appareil |
+| Accueil : prochain réveil, sauter / décaler avec annulation, raison d'un jour silencieux (réveils seulement, les minuteurs restent dans leur onglet) | Implémenté, à valider sur appareil |
 | « Ma journée » : agenda du téléphone en lecture seule (accueil, calendrier, page dédiée) | Implémenté, à valider sur appareil. Choix des agendas distinct de ceux qui coupent les réveils |
 | Calendrier : consulter, puis Normal / Congé / Forcer sur un ou plusieurs jours | Implémenté. Les filtres de points disparaissent : l'heure du réveil remplace les points |
 | Jours sans réveil réunis sur une page ; paramètres en huit lignes | Implémenté |

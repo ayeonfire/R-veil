@@ -54,6 +54,13 @@ class HomeAndDayTest {
         assertFalse(SlideStop.reached(0f, 0f, true)) // écran pas encore mesuré
     }
 
+    @Test fun switch_thumb_squashes_only_while_moving() {
+        for (p in listOf(0f, 1f, -0.1f, 1.1f)) { val (w, h) = Squash.scale(p); assertEquals(1f, w, 0.001f); assertEquals(1f, h, 0.001f) }
+        val (w, h) = Squash.scale(0.5f)
+        assertTrue(w > 1.3f && h < 0.8f)
+        assertTrue(22 * w + 10 < 52) // le curseur étiré tient dans le rail
+    }
+
     @Test fun silent_day_says_why() {
         val noel = LocalDate.of(2026, 12, 25)
         val d = AppData(alarms = listOf(work))

@@ -18,7 +18,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -54,8 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -122,7 +118,6 @@ fun AlarmListScreen(
     onAdd: () -> Unit,
     onSettings: () -> Unit,
     onDay: () -> Unit,
-    onTimers: () -> Unit,
     onToggle: (Int, Boolean) -> Unit,
     onSkipNext: (Int) -> Unit,
     onBulk: (BulkAction, Set<Int>) -> Unit,
@@ -246,9 +241,6 @@ fun AlarmListScreen(
                     )
                 }
                 if (data.settings.showDayOnHome) item(key = "day") { DayRow(data, onDay) }
-                item(key = "timers") {
-                    QuickTimers(data.settings.quickTimers, onStart = { vm.timerAdd(it * 1000L, "", true); onTimers() }, onOther = onTimers)
-                }
             }
 
             if (data.alarms.isEmpty()) item(key = "empty") { EmptyState(onAdd) }
@@ -425,27 +417,6 @@ private fun DayRow(data: AppData, onClick: () -> Unit) {
     }
 }
 
-/** Un appui lance le minuteur. Les durées sont celles choisies dans l'onglet Minuteur. */
-@Composable
-private fun QuickTimers(durations: List<Int>, onStart: (Int) -> Unit, onOther: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    Column(Modifier.padding(top = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Lancer un minuteur", Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = onOther) { Text("Autre durée", color = linkColor()) }
-        }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            durations.forEach { sec ->
-                Box(
-                    Modifier.widthIn(min = 80.dp).heightIn(min = 60.dp).clip(SquircleShape(18.dp)).background(cs.secondary)
-                        .clickable(role = Role.Button, onClickLabel = "Lancer le minuteur") { onStart(sec) }.padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) { Text(fmtQuick(sec), color = cs.onSecondary, fontWeight = FontWeight.Medium, fontSize = 17.sp) }
-            }
-        }
-    }
-}
-
 /** Bandeau discret : une version plus récente est publiée. */
 @Composable
 private fun UpdateCard(version: String, onLater: () -> Unit, onDownload: () -> Unit) {
@@ -560,10 +531,9 @@ private fun AlarmRow(
                     style = MaterialTheme.typography.labelLarge, color = if (LocalAmbiance.current == Ambiance.AUBE) cs.onSurface else cs.error,
                 )
             }
-            if (!selecting) Switch(
-                modifier = Modifier.padding(start = 12.dp).semantics { contentDescription = "Réveil ${a.label.ifBlank { alarmLine(a) }}" },
-                checked = a.enabled, onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = cs.secondary, checkedThumbColor = cs.surface),
+            if (!selecting) SquashSwitch(
+                a.enabled, onToggle,
+                Modifier.padding(start = 12.dp).semantics { contentDescription = "Réveil ${a.label.ifBlank { alarmLine(a) }}" },
             )
         }
     }
