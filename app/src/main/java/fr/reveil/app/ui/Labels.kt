@@ -61,6 +61,12 @@ fun fr.reveil.app.model.CalendarMode.label() = when (this) {
     fr.reveil.app.model.CalendarMode.ALL -> "Tous les événements"
 }
 
+fun fr.reveil.app.model.Ambiance.label() = when (this) {
+    fr.reveil.app.model.Ambiance.EPUREE -> "Épurée"
+    fr.reveil.app.model.Ambiance.AUBE -> "Aube"
+    fr.reveil.app.model.Ambiance.CLASSIQUE -> "Classique"
+}
+
 fun ThemeMode.label() = when (this) {
     ThemeMode.SYSTEM -> "Automatique"
     ThemeMode.LIGHT -> "Clair"
@@ -80,6 +86,20 @@ fun scheduleSummary(a: Alarm): String = when (a.mode) {
     ScheduleMode.WEEKLY -> Format.days(a.weekDays) + if (a.everyOtherWeek) " · 1 semaine sur 2" else ""
     ScheduleMode.EVEN_ODD -> "Semaines paires / impaires"
     ScheduleMode.DATES -> "${a.dates.size} date(s) précise(s)"
+}
+
+/** Règle d'un réveil en une ligne, heures comprises : « 05:45 semaines paires, 06:30 impaires ». */
+fun alarmLine(a: Alarm): String {
+    fun times(l: List<fr.reveil.app.model.DayTime>) = l.map { Format.minutes(it.minuteOfDay) }.distinct().joinToString(" / ")
+    return when (a.mode) {
+        ScheduleMode.EVEN_ODD -> listOfNotNull(
+            a.evenWeek.takeIf { it.isNotEmpty() }?.let { "${times(it)} semaines paires" },
+            a.oddWeek.takeIf { it.isNotEmpty() }?.let { "${times(it)} impaires" },
+        ).joinToString(", ")
+        ScheduleMode.ONCE -> Format.minutes(a.minuteOfDay) + (a.onceDate?.let { runCatching { ", " + Format.shortDate(LocalDate.parse(it)) }.getOrNull() } ?: "")
+        ScheduleMode.WEEKLY -> "${Format.minutes(a.minuteOfDay)}, ${Format.days(a.weekDays).replaceFirstChar { it.lowercase() }}" + if (a.everyOtherWeek) ", 1 semaine sur 2" else ""
+        ScheduleMode.DATES -> "${Format.minutes(a.minuteOfDay)}, ${a.dates.size} date(s) précise(s)"
+    }
 }
 
 fun describeException(e: CalendarException, data: AppData): String {

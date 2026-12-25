@@ -63,6 +63,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.heading
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.staticCompositionLocalOf
+import fr.reveil.app.model.Ambiance
+import fr.reveil.app.ui.theme.LocalAmbiance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
@@ -90,16 +107,22 @@ fun Section(
     var open by rememberSaveable(title) { mutableStateOf(initiallyOpen) }
     val reduce = LocalReduceMotion.current
     val rotation by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
+    val flat = LocalAmbiance.current == Ambiance.EPUREE
+    val side = if (flat) 0.dp else 20.dp
+    if (flat) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Card(
         modifier = Modifier.fillMaxWidth()
             .then(if (reduce) Modifier else Modifier.animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))),
-        shape = SquircleShape(24.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = if (flat) SquircleShape(12.dp) else SquircleShape(24.dp),
+        border = if (flat) null else androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = if (flat) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ),
     ) {
         Row(
             Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Replier" else "Déplier", role = Role.Button) { open = !open }.heightIn(min = 56.dp)
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = side, vertical = if (flat) 8.dp else 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
@@ -119,12 +142,92 @@ fun Section(
         }
         if (open) {
             Column(
-                Modifier.padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                Modifier.padding(start = side, end = side, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
         }
     }
+}
+
+/** Bloc de lignes : une carte, sauf dans l'ambiance Épurée où seuls des filets séparent les lignes. */
+@Composable
+fun Block(modifier: Modifier = Modifier, spacing: androidx.compose.ui.unit.Dp = 0.dp, content: @Composable ColumnScope.() -> Unit) {
+    if (LocalAmbiance.current == Ambiance.EPUREE) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+    } else Card(
+        modifier.fillMaxWidth(), shape = SquircleShape(24.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer, contentColor = MaterialTheme.colorScheme.onSurface),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = if (spacing > 0.dp) 16.dp else 4.dp), verticalArrangement = Arrangement.spacedBy(spacing), content = content)
+    }
+}
+
+/** Ligne qui ouvre une page. */
+@Composable
+fun LinkRow(title: String, subtitle: String, divider: Boolean = true, onClick: () -> Unit) {
+    if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Dégradé derrière les quatre onglets dans l'ambiance Aube ; null dans les autres. */
+val LocalSky = staticCompositionLocalOf<List<Color>?> { null }
+
+/** Structure commune aux quatre onglets : fond de l'ambiance, titre, barre du bas. */
+@Composable
+fun TabScreen(
+    title: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit, bottomBar: @Composable () -> Unit,
+    navigationIcon: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit,
+) {
+    val sky = LocalSky.current
+    val cs = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxSize().then(if (sky != null) Modifier.background(Brush.verticalGradient(sky)) else Modifier.background(cs.background))) {
+        Scaffold(
+            containerColor = Color.Transparent, contentColor = cs.onBackground,
+            topBar = {
+                TopAppBar(
+                    title = title, actions = actions, navigationIcon = navigationIcon,
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                )
+            },
+            bottomBar = bottomBar, content = content,
+        )
+    }
+}
+
+@Composable
+fun pageBarColors() = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background)
+
+/** Page ouverte par-dessus un onglet : titre, retour, contenu défilant. */
+@Composable
+fun SubPage(title: String, onBack: () -> Unit, content: @Composable ColumnScope.() -> Unit) = Scaffold(topBar = {
+    TopAppBar(
+        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
+        colors = pageBarColors(),
+    )
+}) { pad ->
+    Column(
+        Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp), content = content,
+    )
+}
+
+/** Groupe titré d'une page de réglages. */
+@Composable
+fun Group(title: String, content: @Composable ColumnScope.() -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Block(spacing = 12.dp, content = content)
 }
 
 /** Action principale d'un écran : toujours la couleur d'accent choisie dans les paramètres. */

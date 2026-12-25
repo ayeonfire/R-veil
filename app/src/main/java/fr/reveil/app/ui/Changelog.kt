@@ -4,6 +4,17 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("2.0", "25 déc. 2026", listOf(
+            "Accueil repensé : le prochain réveil en très grand, « Sauter » et « Décaler de 15 min » avec annulation, et la raison quand rien ne sonne (férié, congé…).",
+            "Minuteurs lancés en un appui depuis l'accueil.",
+            "« Ma journée » : les événements de votre agenda sur l'accueil, dans le calendrier et sur une page dédiée. Afficher un agenda ne coupe jamais un réveil.",
+            "Calendrier : nouvel onglet, avec l'heure du réveil sous chaque jour. Toucher un jour le consulte ; il ne devient un congé qu'avec le bouton « Congé ».",
+            "Jours sans réveil : fériés, congés, agenda et exceptions réunis sur une seule page.",
+            "Paramètres : un sommaire de huit lignes, avec l'état des autorisations en premier.",
+            "Trois ambiances au choix : Épurée, Aube et Classique.",
+            "Modifier un réveil désactivé ne le réactive plus sans le dire : l'interrupteur est visible.",
+            "Profils : confirmation avant d'appliquer, avec la liste des réveils activés et coupés.",
+        )),
         Entry("1.20", "24 déc. 2026", listOf(
             "Paramètres accessibles aussi depuis Minuteur et Chrono ; en les fermant, vous revenez au même onglet.",
         )),

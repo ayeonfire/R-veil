@@ -140,6 +140,7 @@ fun DiagnosticScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(
+            colors = pageBarColors(),
             title = { Text("Diagnostic") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
         )

@@ -136,6 +136,7 @@ fun EditAlarmScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = pageBarColors(),
                 title = { Text(if (isNew) "Nouvelle alarme" else "Modifier") },
                 navigationIcon = { IconButton(onClick = { if (dirty) confirmExit = true else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
                 actions = {
@@ -148,8 +149,9 @@ fun EditAlarmScreen(
             Surface(tonalElevation = 3.dp) {
                 Column(Modifier.navigationBarsPadding().padding(16.dp)) {
                     error?.let { Text(it.replaceFirstChar { c -> c.uppercase() }, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
-                    if (error == null) blocked?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
-                    AccentButton(onClick = { onSave(eff.copy(enabled = true)) }, enabled = error == null,
+                    if (error == null && !a.enabled) Text("Réveil désactivé : il ne sonnera pas.", modifier = Modifier.padding(bottom = 8.dp))
+                    if (error == null && a.enabled) blocked?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp)) }
+                    AccentButton(onClick = { onSave(eff) }, enabled = error == null,
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) { Text("Enregistrer", fontSize = 17.sp) }
                 }
@@ -188,7 +190,7 @@ fun EditAlarmScreen(
                     )
                     Surface(shape = SquircleShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
                         Text(
-                            next?.let { "Sonnera ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
+                            if (!a.enabled) "Désactivé" else next?.let { "Sonnera ${Format.dayLabel(it.toLocalDate())} à ${Format.time(it)}" }
                                 ?: (blocked ?: "Ne sonnera pas"),
                             Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -197,10 +199,12 @@ fun EditAlarmScreen(
                 }
             }
 
+            ToggleRow("Réveil activé", a.enabled) { a = a.copy(enabled = it) }
+
             Section("Planification", scheduleSummary(a), initiallyOpen = isNew || a.mode == ScheduleMode.EVEN_ODD, icon = Icons.Default.DateRange) { ScheduleEditor(a) { a = it } }
             Section("Sonnerie", a.soundName ?: "Sonnerie d'alarme du téléphone", icon = Icons.Default.Notifications) { SoundEditor(a) { a = it } }
             Section("Volume progressif", "${a.volumeStart} % → ${a.volumeEnd} % en ${a.rampSeconds} s · ${a.curve.label()}", icon = Icons.Default.PlayArrow) {
-                VolumeEditor(a, { a = it }, onTest = { onPreview(eff.copy(enabled = true)) })
+                VolumeEditor(a, { a = it }, onTest = { onPreview(eff) })
             }
             Section("Relance (snooze)", if (a.snoozeEnabled) "${a.snoozeMinutes} min, ${a.snoozeMax} fois" else "Désactivée", icon = Icons.Default.Refresh) {
                 SnoozeEditor(a) { a = it }
@@ -229,7 +233,7 @@ fun EditAlarmScreen(
         onDismissRequest = { confirmExit = false },
         title = { Text("Enregistrer les modifications ?") },
         text = { Text(error?.let { "Impossible d'enregistrer : $it" } ?: "Sans enregistrement, vos changements seront perdus.") },
-        confirmButton = { TextButton(enabled = error == null, onClick = { confirmExit = false; onSave(eff.copy(enabled = true)) }) { Text("Enregistrer") } },
+        confirmButton = { TextButton(enabled = error == null, onClick = { confirmExit = false; onSave(eff) }) { Text("Enregistrer") } },
         dismissButton = { TextButton(onClick = { confirmExit = false; onBack() }) { Text("Abandonner") } },
     )
 }
@@ -245,6 +249,7 @@ fun BulkEditScreen(ids: Set<Int>, data: AppData, onApply: (base: Alarm, edited: 
     Scaffold(
         topBar = {
             TopAppBar(
+                colors = pageBarColors(),
                 title = { Text("Modifier ${ids.size} alarmes") },
                 navigationIcon = { IconButton(onClick = { if (parts.isNotEmpty()) confirmExit = true else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
             )
@@ -487,8 +492,8 @@ private fun PlaylistEditor(a: Alarm, onChange: (Alarm) -> Unit) {
     val pkg = remember { MusicLauncher.pickPackage(ctx) }
     Text(
         if (pkg == null) "Aucune application YouTube Music détectée : la sonnerie du téléphone sonnera à la place. " +
-            "Choisissez l'application dans Paramètres › Application musicale."
-        else "Lue par ${MusicLauncher.labelOf(ctx, pkg) ?: pkg} (à changer dans Paramètres › Application musicale).",
+            "Choisissez l'application dans Paramètres › Sons et nouveaux réveils."
+        else "Lue par ${MusicLauncher.labelOf(ctx, pkg) ?: pkg} (à changer dans Paramètres › Sons et nouveaux réveils).",
         style = MaterialTheme.typography.bodyMedium,
         color = if (pkg == null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
     )
@@ -622,7 +627,7 @@ private fun ExceptionsEditor(a: Alarm, data: AppData, showList: Boolean = true, 
     if (!showList) return
     val mine = data.exceptions.filter { NextOccurrence.concerns(it, a) }
     if (mine.isEmpty()) {
-        Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis l'écran Calendrier.", style = MaterialTheme.typography.bodySmall)
+        Text("Aucune exception. Congés, vacances ou jours forcés s'ajoutent depuis le Calendrier ou Paramètres › Jours sans réveil.", style = MaterialTheme.typography.bodySmall)
     } else {
         Text("Exceptions qui s'appliquent :", style = MaterialTheme.typography.bodyMedium)
         mine.forEach { Text("• " + describeException(it, data), style = MaterialTheme.typography.bodySmall) }

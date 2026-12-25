@@ -37,3 +37,13 @@ Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), AP
 | Déclencheur de secours à +45 s, avertissements de batterie faible | Implémenté |
 | Alarmes 100 % locales ; Internet (1.18) sert uniquement à lire le numéro de la dernière version | `UpdateChecker.kt`, désactivable |
 | Widget d'écran verrouillé | Non faisable : non proposé par Android pour les téléphones |
+
+## Refonte 2.0
+| Fonction | Statut |
+|---|---|
+| Accueil : prochain réveil, sauter / décaler avec annulation, raison d'un jour silencieux, minuteurs rapides | Implémenté, à valider sur appareil |
+| « Ma journée » : agenda du téléphone en lecture seule (accueil, calendrier, page dédiée) | Implémenté, à valider sur appareil. Choix des agendas distinct de ceux qui coupent les réveils |
+| Calendrier : consulter, puis Normal / Congé / Forcer sur un ou plusieurs jours | Implémenté. Les filtres de points disparaissent : l'heure du réveil remplace les points |
+| Jours sans réveil réunis sur une page ; paramètres en huit lignes | Implémenté |
+| Ambiances Épurée, Aube, Classique | Implémenté. Police Figtree (licence OFL, `LICENSE-Figtree.txt`), sauf sur l'écran de sonnerie |
+| Glisser pour arrêter, appui long de secours, journée après l'arrêt | **À faire** (version suivante, écran de sonnerie inchangé ici) |

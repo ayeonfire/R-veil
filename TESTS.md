@@ -42,6 +42,15 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 40 | Notification du minuteur | M : lancer 2 min, verrouiller → compte à rebours visible ; Pause / Reprendre / + 1 min ; à la fin, la sonnerie part et la notification disparaît |
 | 41 | Notification du chronomètre | M : démarrer, verrouiller → temps visible ; Pause, Tour |
 | 42 | Paramètres depuis Minuteur et Chrono | M : roue dentée, puis flèche et geste retour → même onglet |
+| 43 | Agenda du jour (tri, journées entières, résumé) | A `HomeAndDayTest` |
+| 44 | Sauter / décaler depuis l'accueil, puis annuler | A `undo_restores_the_ring_after_skip_or_postpone`, `undo_keeps_a_change_made_in_between` + M |
+| 45 | Afficher un agenda ne coupe aucun réveil | A `showing_a_calendar_never_silences_an_alarm` |
+| 46 | Configuration 1.20 relue par la 2.0 | A `config_from_1_20_opens_with_the_new_defaults` + M : installer par-dessus, vérifier réveils et réglages |
+| 47 | Calendrier : consulter sans marquer | M : toucher un jour → rien ne change ; « Congé » → l'heure disparaît ; « Normal » → elle revient |
+| 48 | Calendrier : plusieurs jours | M : appui long, glisser, puis « Congé » |
+| 49 | « Ma journée » | M : autoriser l'agenda, comparer avec Google Agenda, refuser l'autorisation |
+| 50 | Ambiances | A `sky_is_dark_enough_for_text_at_any_hour` + M : les trois, en clair et en sombre |
+| 51 | Réveil désactivé modifié puis enregistré | M : il reste désactivé |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

@@ -2,6 +2,13 @@ package fr.reveil.app.ui
 
 import fr.reveil.app.domain.BulkEdit
 import android.app.Application
+import android.app.NotificationManager
+import fr.reveil.app.alarm.AlarmSkip
+import fr.reveil.app.alarm.Notifications
+import fr.reveil.app.data.EventLog
+import fr.reveil.app.domain.RingTarget
+import fr.reveil.app.domain.UpcomingActions
+import fr.reveil.app.domain.withDayState
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import fr.reveil.app.ReveilApp
@@ -19,7 +26,6 @@ import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.AppSettings
 import fr.reveil.app.domain.SKIP_ONCE_LABEL
-import fr.reveil.app.model.DayMark
 import fr.reveil.app.model.Profile
 import fr.reveil.app.alarm.StopwatchOps
 import fr.reveil.app.model.ExceptionKind
@@ -79,13 +85,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun skipNext(id: Int) { if (fr.reveil.app.alarm.AlarmSkip.skipNext(ctx, id)) marksChanged() }
 
     // ----- Jours marqués dans le calendrier (congés / jours forcés), au jour le jour -----
-    fun setMarks(dates: Collection<LocalDate>, kind: ExceptionKind, add: Boolean, reschedule: Boolean = true) {
-        val ds = dates.map { it.toString() }.toSet()
-        store.update { d ->
-            val kept = d.marks.filterNot { it.date in ds && (add || it.kind == kind) }
-            d.copy(marks = if (add) (kept + ds.map { DayMark(it, kind) }).sortedBy { it.date } else kept)
-        }
-        if (reschedule) marksChanged()
+    /** Congé, jour forcé ou retour aux règles normales, pour un ou plusieurs jours. */
+    fun setDayState(dates: Collection<LocalDate>, kind: ExceptionKind?) = commit { it.withDayState(dates, kind) }
+
+    // ----- Accueil : sauter ou décaler le prochain réveil, avec annulation -----
+    private var beforeAction: AppData? = null
+
+    fun skipUpcoming(t: RingTarget) { beforeAction = data.value; AlarmSkip.skipUpcoming(ctx, t) }
+    fun postponeUpcoming(t: RingTarget) { beforeAction = data.value; AlarmSkip.postpone(ctx, t) }
+
+    fun undoUpcoming(alarmId: Int) {
+        val before = beforeAction ?: return
+        beforeAction = null
+        ctx.getSystemService(NotificationManager::class.java).cancel(Notifications.ID_SKIPPED)
+        commit { UpcomingActions.undo(it, before, alarmId) }
+        EventLog.add(ctx, "Action annulée depuis l'accueil")
     }
 
     fun marksChanged() {

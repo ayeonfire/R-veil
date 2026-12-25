@@ -15,6 +15,8 @@ object Format {
     fun time(z: ZonedDateTime): String = z.format(timeF)
     fun minutes(m: Int): String = "%02d:%02d".format(m / 60, m % 60)
     fun shortDate(d: LocalDate): String = d.format(shortF)
+    /** « Vendredi 25 décembre » */
+    fun fullDay(d: LocalDate): String = d.format(dayF).replaceFirstChar { it.uppercase() }
     fun mmss(ms: Long): String = "%d:%02d".format(ms / 60000, (ms / 1000) % 60)
 
     fun dayLabel(d: LocalDate, today: LocalDate = LocalDate.now()): String = when (d) {

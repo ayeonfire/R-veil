@@ -1,16 +1,7 @@
-@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 
 package fr.reveil.app.ui
 
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.material.icons.filled.Notifications
-import fr.reveil.app.ui.theme.shapeTint
-import fr.reveil.app.ui.theme.textTint
-import fr.reveil.app.ui.theme.accentText
-import fr.reveil.app.ui.theme.SquircleShape
-import fr.reveil.app.ui.theme.ButtonShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,40 +10,28 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,36 +45,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import fr.reveil.app.domain.DayAgenda
 import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.FrenchHolidays
 import fr.reveil.app.domain.NextOccurrence
-import fr.reveil.app.domain.exceptionsFor
+import fr.reveil.app.domain.silentReason
 import fr.reveil.app.model.AppData
-import fr.reveil.app.model.CalendarException
 import fr.reveil.app.model.ExceptionKind
+import fr.reveil.app.ui.theme.ButtonShape
+import fr.reveil.app.ui.theme.Ink
 import fr.reveil.app.ui.theme.SoftGreen
 import fr.reveil.app.ui.theme.SoftRed
+import fr.reveil.app.ui.theme.SquircleShape
+import fr.reveil.app.ui.theme.accentText
+import fr.reveil.app.ui.theme.shapeTint
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-
-/** Catégories de points affichables / masquables. */
-private enum class Dot(val label: String) {
-    HOLIDAY("Fériés"), LEAVE("Congés"), FORCE("Jours forcés"), AGENDA("Agenda"), RING("Sonneries")
-}
-
-@Composable
-private fun Dot.color(): Color = when (this) {
-    Dot.HOLIDAY -> MaterialTheme.colorScheme.shapeTint(MaterialTheme.colorScheme.tertiary)
-    Dot.LEAVE -> MaterialTheme.colorScheme.shapeTint(SoftRed)
-    Dot.FORCE -> MaterialTheme.colorScheme.shapeTint(SoftGreen)
-    Dot.AGENDA -> MaterialTheme.colorScheme.shapeTint(MaterialTheme.colorScheme.secondary)
-    Dot.RING -> MaterialTheme.colorScheme.onSurface
-}
 
 private data class DayInfo(
     val date: LocalDate,
@@ -125,10 +101,7 @@ private fun dayInfo(data: AppData, d: LocalDate): DayInfo {
         markForce = markForce,
         agenda = data.calendarSkips.filter { it.date == iso }.map { it.title },
         labels = manual.map { it.label.ifBlank { it.kind.label() } },
-        rings = data.alarms.filter { it.enabled }.mapNotNull { a ->
-            NextOccurrence.occurrenceTime(a, d, data.settings.region, data.exceptionsFor(a))
-                ?.let { t -> "%02d:%02d %s".format(t.hour, t.minute, a.label.ifBlank { "Alarme" }) }
-        }.sorted(),
+        rings = ringsOn(data, d),
     )
 }
 
@@ -145,31 +118,16 @@ private fun cellDate(o: Offset, widthPx: Float, weekW: Float, rowH: Float, rows:
     return start.plusDays(r * 7L + c)
 }
 
-private fun between(a: LocalDate, b: LocalDate): List<LocalDate> {
-    val (s, e) = if (b.isBefore(a)) b to a else a to b
-    return generateSequence(s) { it.plusDays(1) }.takeWhile { !it.isAfter(e) }.toList()
-}
-
-private fun groupRanges(days: Collection<LocalDate>): List<Pair<LocalDate, LocalDate>> {
-    val out = mutableListOf<Pair<LocalDate, LocalDate>>()
-    for (d in days.sorted()) {
-        val last = out.lastOrNull()
-        if (last != null && last.second.plusDays(1) == d) out[out.size - 1] = last.first to d else out += d to d
-    }
-    return out
-}
-
+/** Onglet Calendrier : toucher un jour le consulte ; l'état du jour ne change que par les trois boutons. */
 @Composable
-fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
+fun CalendarScreen(data: AppData, vm: MainViewModel, onSettings: () -> Unit, onDay: (LocalDate) -> Unit, onNoRing: () -> Unit, bottomBar: @Composable () -> Unit) {
     var monthStr by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     val ym = YearMonth.parse(monthStr)
-    var focus by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
-    var kind by remember { mutableStateOf(ExceptionKind.SKIP) }
-    var visible by remember { mutableStateOf(Dot.entries.toSet()) }
-    var dialog by remember { mutableStateOf<CalendarException?>(null) }
-    var creating by remember { mutableStateOf(false) }
-    var adding by remember { mutableStateOf(true) }
-    var lastDrag by remember { mutableStateOf<LocalDate?>(null) }
+    var fromStr by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var toStr by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    val from = LocalDate.parse(fromStr)
+    val to = LocalDate.parse(toStr)
+    val selection = daysBetween(from, to)
 
     val first = ym.atDay(1)
     val offset = first.dayOfWeek.value - 1
@@ -177,169 +135,108 @@ fun CalendarScreen(data: AppData, vm: MainViewModel, onBack: () -> Unit) {
     val gridStart = first.minusDays(offset.toLong())
     val infos = remember(data, monthStr) { (0 until rows * 7).map { dayInfo(data, gridStart.plusDays(it.toLong())) }.associateBy { it.date } }
 
-    fun hasMark(d: LocalDate) = data.marks.any { it.date == d.toString() && it.kind == kind }
-
-    Scaffold(topBar = {
-        TopAppBar(
-            title = { Text("Calendrier") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Retour") } },
-        )
-    }) { pad ->
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(12.dp, pad.calculateTopPadding() + 4.dp, 12.dp, pad.calculateBottomPadding() + 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    TabScreen(
+        title = { Text("Calendrier", fontWeight = FontWeight.SemiBold) },
+        actions = { IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Paramètres") } },
+        bottomBar = bottomBar,
+    ) { pad ->
+        Column(
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { monthStr = ym.minusMonths(1).toString() }) { Icon(Icons.Default.KeyboardArrowLeft, "Mois précédent") }
-                    Text(
-                        ym.format(monthFmt).replaceFirstChar { it.uppercase() }, Modifier.weight(1f),
-                        textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge,
-                    )
-                    IconButton(onClick = { monthStr = ym.plusMonths(1).toString() }) { Icon(Icons.Default.KeyboardArrowRight, "Mois suivant") }
-                }
-            }
-            item {
-                Text("Marquer les jours comme :", style = MaterialTheme.typography.labelLarge)
-                ChipRow(listOf(ExceptionKind.SKIP, ExceptionKind.FORCE), kind, { if (it == ExceptionKind.SKIP) "Congé (ne pas sonner)" else "Jour forcé (sonner)" }) { kind = it }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { monthStr = ym.minusMonths(1).toString() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mois précédent") }
                 Text(
-                    "Touchez un jour pour le marquer ou le démarquer. Appui long puis glissement : plusieurs jours à la suite.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    ym.format(monthFmt).replaceFirstChar { it.uppercase() }, Modifier.weight(1f),
+                    textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge,
                 )
+                IconButton(onClick = { monthStr = ym.plusMonths(1).toString() }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mois suivant") }
             }
-            item {
-                MonthGrid(
-                    ym, rows, gridStart, infos, visible, focus,
-                    onTap = { d -> focus = d; vm.setMarks(listOf(d), kind, !hasMark(d)) },
-                    onDragStart = { d ->
-                        focus = d; adding = !hasMark(d); lastDrag = d
-                        vm.setMarks(listOf(d), kind, adding, reschedule = false)
-                    },
-                    onDragTo = { d ->
-                        val l = lastDrag
-                        if (l != null && d != l) { vm.setMarks(between(l, d), kind, adding, reschedule = false); lastDrag = d }
-                        focus = d
-                    },
-                    onDragEnd = { lastDrag = null; vm.marksChanged() },
-                )
-            }
-            item {
-                Text("Afficher :", style = MaterialTheme.typography.labelLarge)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Dot.entries.forEach { k ->
-                        FilterChip(
-                            selected = k in visible,
-                            onClick = { visible = if (k in visible) visible - k else visible + k },
-                            label = { Text(k.label) },
-                            leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(k.color())) },
-                        )
-                    }
-                }
-                Text("Fond coloré = jour marqué ici · contour = exception avancée · fond grisé de la ligne = semaine paire (ISO).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            item { MarksSummary(data, vm) }
-            focus?.let { f ->
-                val info = infos[f] ?: dayInfo(data, f)
-                item {
-                    Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                Format.dayLabel(f).replaceFirstChar { it.uppercase() } + " · semaine ${info.week} (${if (info.week % 2 == 0) "paire" else "impaire"})",
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            info.holiday?.let { Text("Férié : $it", color = MaterialTheme.colorScheme.textTint(MaterialTheme.colorScheme.tertiary)) }
-                            if (info.markLeave) Text("Congé : les alarmes ne sonnent pas, sauf « Une fois » (touchez le jour pour retirer)", color = MaterialTheme.colorScheme.textTint(SoftRed))
-                            if (info.markForce) Text("Jour forcé : les alarmes sonnent (touchez le jour pour retirer)", color = MaterialTheme.colorScheme.textTint(SoftGreen))
-                            info.labels.forEach { Text("Exception avancée : $it (à modifier dans « Exceptions avancées » ci-dessous)", color = MaterialTheme.colorScheme.accentText) }
-                            info.agenda.forEach { Text("Agenda : $it", color = MaterialTheme.colorScheme.accentText) }
-                            if (info.rings.isEmpty()) Text("Aucune alarme ce jour-là", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            info.rings.forEach {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Icon(Icons.Default.Notifications, null, Modifier.size(18.dp), tint = Dot.AGENDA.color())
-                                    Text(it)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Section("Exceptions avancées", "${data.exceptions.size} exception(s) : par alarme, périodes, annuelles") {
-                    Text(
-                        "Pour les cas particuliers : exception limitée à une alarme, période répétée chaque année… Pour de simples congés, marquez les jours dans la grille.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    data.exceptions.forEach { e ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(SquircleShape(12.dp)).padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            TextButton(onClick = { dialog = e }, modifier = Modifier.weight(1f)) {
-                                Text(describeException(e, data), textAlign = TextAlign.Start, style = MaterialTheme.typography.bodySmall)
-                            }
-                            IconButton(onClick = { vm.removeException(e.id) }) { Icon(Icons.Default.Delete, "Supprimer l'exception") }
-                        }
-                    }
-                    OutlinedButton(shape = ButtonShape, onClick = { creating = true }) { Text("Ajouter une exception") }
-                }
-            }
-        }
-    }
-    if (dialog != null || creating) {
-        ExceptionDialog(data, dialog, focus ?: LocalDate.now(), onDismiss = { dialog = null; creating = false }) { e ->
-            if (dialog != null) vm.updateException(e) else vm.addException(e)
-            dialog = null; creating = false
+            MonthGrid(
+                ym, rows, gridStart, infos, selection.first(), selection.last(),
+                onTap = { d -> fromStr = d.toString(); toStr = d.toString() },
+                onDragTo = { d -> toStr = d.toString() },
+            )
+            Text(
+                "L'heure sous chaque jour est celle du premier réveil. Appui long puis glissement : plusieurs jours.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SelectionPanel(data, vm, selection, onDay)
+            Block { LinkRow("Toutes les règles", "Fériés, agenda, périodes, exceptions par réveil", divider = false, onClick = onNoRing) }
         }
     }
 }
 
+/** Ce qui se passe le ou les jours sélectionnés, et les trois états possibles. */
 @Composable
-private fun MarksSummary(data: AppData, vm: MainViewModel) {
-    val leave = data.marks.filter { it.kind == ExceptionKind.SKIP }.map { LocalDate.parse(it.date) }
-    val force = data.marks.filter { it.kind == ExceptionKind.FORCE }.map { LocalDate.parse(it.date) }
-    var clear by remember { mutableStateOf<ExceptionKind?>(null) }
-    if (leave.isEmpty() && force.isEmpty()) return
-    clear?.let { k ->
-        val skip = k == ExceptionKind.SKIP
-        ConfirmDialog(
-            if (skip) "Effacer tous les congés ?" else "Effacer les jours forcés ?",
-            if (skip) "${leave.size} jour(s) : les réveils sonneront de nouveau à ces dates." else "${force.size} jour(s) reprendront les règles habituelles.",
-            "Effacer", onDismiss = { clear = null },
-        ) { vm.clearMarks(k) }
-    }
-    fun txt(l: List<LocalDate>) = groupRanges(l).joinToString(" ; ") { (s, e) ->
-        if (s == e) Format.shortDate(s) else "${Format.shortDate(s)} → ${Format.shortDate(e)}"
-    }
-    Card(Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (leave.isNotEmpty()) {
-                Text("Congés : ${leave.size} jour(s)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.textTint(SoftRed))
-                Text(txt(leave), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { clear = ExceptionKind.SKIP }) { Text("Effacer tous les congés") }
+private fun SelectionPanel(data: AppData, vm: MainViewModel, days: List<LocalDate>, onDay: (LocalDate) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val day = days.first()
+    val single = days.size == 1
+    Card(
+        Modifier.fillMaxWidth(), shape = SquircleShape(24.dp), border = BorderStroke(1.dp, cs.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer, contentColor = cs.onSurface),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (single) {
+                val info = remember(data, day) { dayInfo(data, day) }
+                Column {
+                    Text(Format.fullDay(day), style = MaterialTheme.typography.titleLarge)
+                    Text("Semaine ${info.week}, ${if (info.week % 2 == 0) "paire" else "impaire"}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (info.rings.isEmpty()) Text(silentReason(data, day)?.let { "Aucun réveil : $it" } ?: "Aucun réveil ce jour-là", style = MaterialTheme.typography.bodyLarge)
+                    info.rings.forEach { Text("Sonnera à $it", style = MaterialTheme.typography.bodyLarge) }
+                    if (info.holiday != null && info.rings.isNotEmpty()) Text("Jour férié : ${info.holiday}", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                    info.labels.forEach { Text("Exception : $it", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant) }
+                }
+                val st = rememberDayEvents(data, day)
+                if (st.granted) LinkRow(
+                    "Agenda",
+                    st.events.let { l ->
+                        if (l == null) "Lecture…"
+                        else DayAgenda.summary(l, if (day == LocalDate.now()) System.currentTimeMillis() else null, ZoneId.systemDefault()) ?: "Rien à venir ce jour-là"
+                    },
+                ) { onDay(day) }
+            } else {
+                Text("${days.size} jours", style = MaterialTheme.typography.titleLarge)
+                Text("Du ${Format.shortDate(day)} au ${Format.shortDate(days.last())}", style = MaterialTheme.typography.bodyLarge)
             }
-            if (force.isNotEmpty()) {
-                Text("Jours forcés : ${force.size} jour(s)", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.textTint(SoftGreen))
-                Text(txt(force), style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { clear = ExceptionKind.FORCE }) { Text("Effacer les jours forcés") }
+            val states = days.map { d -> data.marks.firstOrNull { it.date == d.toString() }?.kind }.toSet()
+            Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(null to "Normal", ExceptionKind.SKIP to "Congé", ExceptionKind.FORCE to "Forcer").forEach { (k, label) ->
+                    val on = states.size == 1 && states.first() == k
+                    val bg = when { !on -> cs.surfaceVariant; k == null -> cs.secondary; k == ExceptionKind.SKIP -> SoftRed; else -> SoftGreen }
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 48.dp).clip(ButtonShape).background(bg)
+                            .selectable(on, role = Role.RadioButton) { vm.setDayState(days, k) },
+                        contentAlignment = Alignment.Center,
+                    ) { Text(label, fontWeight = FontWeight.Medium, color = when { !on -> cs.onSurface; k == null -> cs.onSecondary; else -> Ink }) }
+                }
             }
+            Text(
+                when {
+                    states.size > 1 -> "Ces jours ont des réglages différents ; un bouton les applique à tous."
+                    states.first() == ExceptionKind.SKIP -> "Congé : aucun réveil, sauf « Une fois »."
+                    states.first() == ExceptionKind.FORCE -> "Forcé : tous les réveils actifs sonnent, même un jour férié ou hors de leurs jours."
+                    else -> "Règles habituelles de chaque réveil."
+                },
+                style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
 private fun MonthGrid(
-    ym: YearMonth, rows: Int, start: LocalDate, infos: Map<LocalDate, DayInfo>, visible: Set<Dot>, focus: LocalDate?,
-    onTap: (LocalDate) -> Unit, onDragStart: (LocalDate) -> Unit, onDragTo: (LocalDate) -> Unit, onDragEnd: () -> Unit,
+    ym: YearMonth, rows: Int, start: LocalDate, infos: Map<LocalDate, DayInfo>, selFrom: LocalDate, selTo: LocalDate,
+    onTap: (LocalDate) -> Unit, onDragTo: (LocalDate) -> Unit,
 ) {
     val today = LocalDate.now()
     val tap by rememberUpdatedState(onTap)
-    val dStart by rememberUpdatedState(onDragStart)
     val dTo by rememberUpdatedState(onDragTo)
-    val dEnd by rememberUpdatedState(onDragEnd)
     Column {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
             Spacer(Modifier.width(WEEK_COL))
             listOf("L", "M", "M", "J", "V", "S", "D").forEach {
                 Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -354,28 +251,21 @@ private fun MonthGrid(
                 }
                 .pointerInput(rows, start) {
                     detectDragGesturesAfterLongPress(
-                        onDragStart = { o -> cellDate(o, size.width.toFloat(), WEEK_COL.toPx(), ROW_H.toPx(), rows, start)?.let { dStart(it) } },
+                        onDragStart = { o -> cellDate(o, size.width.toFloat(), WEEK_COL.toPx(), ROW_H.toPx(), rows, start)?.let { tap(it) } },
                         onDrag = { change, _ ->
                             change.consume()
                             cellDate(change.position, size.width.toFloat(), WEEK_COL.toPx(), ROW_H.toPx(), rows, start)?.let { dTo(it) }
                         },
-                        onDragEnd = { dEnd() },
-                        onDragCancel = { dEnd() },
                     )
                 },
         ) {
             repeat(rows) { r ->
                 val weekStart = start.plusDays(r * 7L)
-                val even = NextOccurrence.isEvenWeek(weekStart)
-                Row(
-                    Modifier.fillMaxWidth().height(ROW_H).clip(SquircleShape(16.dp))
-                        .background(if (even) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f) else Color.Transparent),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                Row(Modifier.fillMaxWidth().height(ROW_H), verticalAlignment = Alignment.CenterVertically) {
                     Text("${NextOccurrence.isoWeek(weekStart)}", Modifier.width(WEEK_COL), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     (0..6).forEach { c ->
                         val d = weekStart.plusDays(c.toLong())
-                        DayCell(d, YearMonth.from(d) == ym, infos[d], visible, d == today, d == focus, Modifier.weight(1f)) { tap(d) }
+                        DayCell(d, YearMonth.from(d) == ym, infos[d], d == today, !d.isBefore(selFrom) && !d.isAfter(selTo), Modifier.weight(1f)) { tap(d) }
                     }
                 }
             }
@@ -384,83 +274,42 @@ private fun MonthGrid(
 }
 
 @Composable
-private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, visible: Set<Dot>, today: Boolean, focused: Boolean, modifier: Modifier, onTap: () -> Unit) {
+private fun DayCell(date: LocalDate, inMonth: Boolean, info: DayInfo?, today: Boolean, selected: Boolean, modifier: Modifier, onTap: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val leave = info?.leave == true && Dot.LEAVE in visible
-    val force = info?.force == true && Dot.FORCE in visible
-    // Fond coloré = jour marqué à la main (modifiable en touchant). Contour = couvert par une exception avancée / agenda.
-    val markL = info?.markLeave == true && Dot.LEAVE in visible
-    val markF = info?.markForce == true && Dot.FORCE in visible
-    val bg = when { markL -> SoftRed.copy(alpha = 0.30f); markF -> SoftGreen.copy(alpha = 0.40f); else -> Color.Transparent }
-    val exRing = when { leave && !markL -> Dot.LEAVE.color(); force && !markF -> Dot.FORCE.color(); else -> null }
+    // Couleur pleine = jour marqué ici ; plus claire = effet d'une exception avancée ou de l'agenda.
+    val bg = when {
+        info == null -> Color.Transparent
+        info.markLeave -> SoftRed.copy(alpha = 0.34f)
+        info.markForce -> SoftGreen.copy(alpha = 0.45f)
+        info.leave || info.agenda.isNotEmpty() -> SoftRed.copy(alpha = 0.16f)
+        info.force -> SoftGreen.copy(alpha = 0.22f)
+        info.holiday != null -> cs.surfaceVariant
+        else -> Color.Transparent
+    }
+    val under = when {
+        info == null -> ""
+        info.rings.isNotEmpty() -> info.rings.first().take(5)
+        info.leave -> "congé"
+        info.agenda.isNotEmpty() -> "agenda"
+        info.holiday != null -> "férié"
+        else -> ""
+    }
     // Le toucher est géré par la grille : le lecteur d'écran a besoin d'une description et d'une action par jour.
     val spoken = listOfNotNull(
-        Format.dayLabel(date), if (leave) "congé" else null, if (force) "jour forcé" else null, info?.holiday,
-        info?.rings?.size?.takeIf { it > 0 }?.let { "$it réveil(s)" },
+        Format.dayLabel(date), if (info?.leave == true) "congé" else null, if (info?.force == true) "jour forcé" else null, info?.holiday,
+        if (info?.rings.isNullOrEmpty()) "aucun réveil" else "réveil à " + info?.rings?.first(), if (selected) "sélectionné" else null,
     ).joinToString(", ")
-    Box(
-        modifier.clearAndSetSemantics { contentDescription = spoken; onClick("Marquer ou démarquer") { onTap(); true } }
-            .height(54.dp).padding(2.dp).clip(SquircleShape(16.dp)).background(bg)
-            .then(
-                if (exRing != null) Modifier.border(BorderStroke(1.5.dp, exRing), SquircleShape(16.dp))
-                else if (today) Modifier.border(BorderStroke(1.5.dp, cs.secondary), SquircleShape(16.dp))
-                else if (focused) Modifier.border(BorderStroke(1.dp, cs.outline), SquircleShape(16.dp)) else Modifier,
-            ),
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier.clearAndSetSemantics { contentDescription = spoken; onClick("Consulter") { onTap(); true } }
+            .height(54.dp).padding(1.5.dp).clip(SquircleShape(14.dp)).background(bg)
+            .then(if (selected) Modifier.border(BorderStroke(2.dp, cs.shapeTint(cs.secondary)), SquircleShape(14.dp)) else Modifier),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                date.dayOfMonth.toString(),
-                color = if (inMonth) cs.onSurface else cs.onSurface.copy(alpha = 0.3f),
-                fontWeight = if (today) FontWeight.Bold else FontWeight.Normal,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(8.dp)) {
-                if (info?.holiday != null && Dot.HOLIDAY in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.HOLIDAY.color()))
-                if (leave) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.LEAVE.color()))
-                if (force) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.FORCE.color()))
-                if (info != null && info.agenda.isNotEmpty() && Dot.AGENDA in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(Dot.AGENDA.color()))
-                if (info != null && info.rings.isNotEmpty() && Dot.RING in visible) Box(Modifier.size(6.dp).clip(CircleShape).background(cs.onSurface))
-            }
-        }
+        val ink = if (inMonth) cs.onSurface else cs.onSurfaceVariant
+        Text(
+            date.dayOfMonth.toString(), color = if (today) cs.accentText else ink,
+            fontWeight = if (today) FontWeight.SemiBold else FontWeight.Medium, style = MaterialTheme.typography.bodyLarge,
+        )
+        Text(under, color = ink, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
     }
-}
-
-@Composable
-private fun ExceptionDialog(data: AppData, ini: CalendarException?, defaultDay: LocalDate, onDismiss: () -> Unit, onSave: (CalendarException) -> Unit) {
-    var label by remember { mutableStateOf(ini?.label ?: "") }
-    var kind by remember { mutableStateOf(ini?.kind ?: ExceptionKind.SKIP) }
-    var alarmId by remember { mutableStateOf(ini?.alarmId) }
-    var yearly by remember { mutableStateOf(ini?.yearly ?: false) }
-    var start by remember { mutableStateOf(ini?.let { runCatching { LocalDate.parse(it.start) }.getOrNull() } ?: defaultDay) }
-    var end by remember { mutableStateOf(ini?.let { runCatching { LocalDate.parse(it.end) }.getOrNull() } ?: defaultDay) }
-    var pick by remember { mutableStateOf(0) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (ini == null) "Nouvelle exception" else "Modifier l'exception") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(label, { label = it.take(40) }, label = { Text("Nom") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                ChipRow(ExceptionKind.entries, kind, { it.label() }) { kind = it }
-                ChipRow(listOf<Int?>(null) + data.alarms.map { it.id }, alarmId,
-                    { id -> if (id == null) "Toutes les alarmes" else data.alarms.firstOrNull { it.id == id }?.label?.ifBlank { "Alarme $id" } ?: "Alarme $id" }) { alarmId = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(shape = ButtonShape, onClick = { pick = 1 }) { Text("Du " + Format.shortDate(start)) }
-                    OutlinedButton(shape = ButtonShape, onClick = { pick = 2 }) { Text("au " + Format.shortDate(end)) }
-                }
-                ToggleRow("Se répète chaque année", yearly) { yearly = it }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                onSave(
-                    (ini ?: CalendarException(System.currentTimeMillis(), "", start.toString(), end.toString()))
-                        .copy(label = label.trim(), start = start.toString(), end = end.toString(), kind = kind, alarmId = alarmId, yearly = yearly),
-                )
-            }) { Text("Enregistrer") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
-    )
-    if (pick == 1) DateDialog(start, { pick = 0 }) { start = it; if (end.isBefore(it)) end = it }
-    if (pick == 2) DateDialog(end, { pick = 0 }) { end = if (it.isBefore(start)) start else it }
 }

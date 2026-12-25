@@ -1,6 +1,12 @@
 package fr.reveil.app.ui.theme
 
+import fr.reveil.app.R
 import fr.reveil.app.domain.Contrast
+import fr.reveil.app.domain.Sky
+import fr.reveil.app.model.Ambiance
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.lerp
@@ -75,6 +81,17 @@ private val DarkScheme = darkColorScheme(
     outline = Color(0xFF4A5674), outlineVariant = Color(0xFF2E3854),
 )
 
+private val DawnScheme = DarkScheme.copy(
+    primary = Pink, onPrimary = Ink,
+    secondary = Pink, onSecondary = Ink,
+    secondaryContainer = Color(0xFF4A3A5A), onSecondaryContainer = Color.White,
+    background = Color(0xFF151B38), onBackground = Color.White,
+    surface = Color(0xFF1D2244), onSurface = Color.White,
+    surfaceVariant = Color(0xFF3A3A62), onSurfaceVariant = Color(0xFFD3D8E8),
+    surfaceContainer = Color(0xFF211F42), surfaceContainerHigh = Color(0xFF2A2850), surfaceContainerHighest = Color(0xFF35335E),
+    outline = Color(0xFF8A89A8), outlineVariant = Color(0xFF55527A),
+)
+
 private val ReveilTypography = Typography().let { t ->
     t.copy(
         displayLarge = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Light, letterSpacing = (-1.5).sp, fontFeatureSettings = "tnum"),
@@ -83,6 +100,28 @@ private val ReveilTypography = Typography().let { t ->
         titleMedium = t.titleMedium.copy(fontWeight = FontWeight.SemiBold),
     )
 }
+
+private val Figtree = FontFamily(
+    Font(R.font.figtree_light, FontWeight.Light), Font(R.font.figtree_regular, FontWeight.Normal),
+    Font(R.font.figtree_medium, FontWeight.Medium), Font(R.font.figtree_semibold, FontWeight.SemiBold),
+)
+
+private val FigtreeTypography = ReveilTypography.let { t ->
+    fun f(s: TextStyle) = s.copy(fontFamily = Figtree)
+    t.copy(
+        displayLarge = f(t.displayLarge), displayMedium = f(t.displayMedium), displaySmall = f(t.displaySmall),
+        headlineLarge = f(t.headlineLarge), headlineMedium = f(t.headlineMedium), headlineSmall = f(t.headlineSmall),
+        titleLarge = f(t.titleLarge), titleMedium = f(t.titleMedium), titleSmall = f(t.titleSmall),
+        bodyLarge = f(t.bodyLarge), bodyMedium = f(t.bodyMedium), bodySmall = f(t.bodySmall),
+        labelLarge = f(t.labelLarge), labelMedium = f(t.labelMedium), labelSmall = f(t.labelSmall),
+    )
+}
+
+/** Ambiance choisie dans Apparence. */
+val LocalAmbiance = staticCompositionLocalOf { Ambiance.EPUREE }
+
+/** Dégradé du ciel (ambiance Aube), selon l'heure du prochain réveil. */
+fun skyColors(minuteOfDay: Int?): List<Color> = Sky.stops(minuteOfDay).map { opaque(it) }
 
 private val ReveilShapes = Shapes(
     extraSmall = SquircleShape(12.dp),
@@ -127,10 +166,14 @@ private fun ColorScheme.withBackground(bg: Color, dark: Boolean): ColorScheme {
 }
 
 @Composable
-fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, accentHex: String = "", bgHex: String = "", content: @Composable () -> Unit) {
-    val bgColor = if (forceDark || bgHex.isBlank()) null else parseAccent(bgHex)
-    val dark = forceDark || (bgColor?.let { it.luminance() < 0.5f } ?: isDark(mode))
-    val base0 = if (dark) DarkScheme else LightScheme
+fun ReveilTheme(
+    mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, accentHex: String = "", bgHex: String = "",
+    ambiance: Ambiance = Ambiance.EPUREE, content: @Composable () -> Unit,
+) {
+    val dawn = !forceDark && ambiance == Ambiance.AUBE
+    val bgColor = if (forceDark || dawn || bgHex.isBlank()) null else parseAccent(bgHex)
+    val dark = forceDark || dawn || (bgColor?.let { it.luminance() < 0.5f } ?: isDark(mode))
+    val base0 = if (dawn) DawnScheme else if (dark) DarkScheme else LightScheme
     val base = if (bgColor == null) base0 else base0.withBackground(bgColor, dark)
     val scheme = if (accentHex.isBlank()) base else {
         val accent = parseAccent(accentHex)
@@ -143,8 +186,8 @@ fun ReveilTheme(mode: ThemeMode = ThemeMode.SYSTEM, forceDark: Boolean = false, 
     }
     MaterialTheme(
         colorScheme = scheme,
-        typography = ReveilTypography,
+        // L'écran de sonnerie (forceDark) garde la police du système : rien à charger au moment de réveiller.
+        typography = if (forceDark) ReveilTypography else FigtreeTypography,
         shapes = ReveilShapes,
-        content = content,
-    )
+    ) { CompositionLocalProvider(LocalAmbiance provides ambiance, content = content) }
 }

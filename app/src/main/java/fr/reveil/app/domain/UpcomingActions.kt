@@ -63,6 +63,24 @@ object UpcomingActions {
         )
     }
 
+    /**
+     * Annule la dernière action de l'accueil (sauter ou décaler) sur l'alarme [id], d'après l'état [before].
+     * Seuls les champs touchés par ces actions sont remis : une modification faite entre-temps ailleurs est conservée.
+     */
+    fun undo(d: AppData, before: AppData, id: Int): AppData {
+        val last = before.lastFired[id]
+        val old = before.alarms.firstOrNull { it.id == id }
+        return d.copy(
+            alarms = if (old == null || old.mode != ScheduleMode.ONCE) d.alarms else d.alarms.map {
+                if (it.id == id) it.copy(enabled = old.enabled, minuteOfDay = old.minuteOfDay, onceDate = old.onceDate) else it
+            },
+            exceptions = d.exceptions.filterNot { it.alarmId == id && it.label == SKIP_ONCE_LABEL } +
+                before.exceptions.filter { it.alarmId == id && it.label == SKIP_ONCE_LABEL },
+            snoozes = d.snoozes.filter { it.alarmId != id } + before.snoozes.filter { it.alarmId == id },
+            lastFired = if (last == null) d.lastFired - id else d.lastFired + (id to last),
+        )
+    }
+
     private fun dayOf(t: RingTarget, now: ZonedDateTime) = Instant.ofEpochMilli(t.at).atZone(now.zone).toLocalDate().toString()
 }
 

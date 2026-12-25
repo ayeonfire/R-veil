@@ -35,6 +35,10 @@ enum class CalendarMode { IGNORE, KEYWORDS, ALL }
 @Serializable
 enum class RingTheme { NIGHT, DAWN, FOREST, BLACK, CUSTOM }
 
+/** Style général : ne change que les couleurs, les fonds et les cadres, jamais la disposition. */
+@Serializable
+enum class Ambiance { EPUREE, AUBE, CLASSIQUE }
+
 @Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -164,6 +168,11 @@ data class AppSettings(
     val bgHex: String = "",
     /** Couleur du fond de l'écran de réveil quand le fond « Perso » est choisi. */
     val ringColorHex: String = "",
+    val ambiance: Ambiance = Ambiance.EPUREE,
+    /** « Ma journée » sur l'accueil (affichage seulement, sans effet sur les réveils). */
+    val showDayOnHome: Boolean = true,
+    /** Agendas affichés dans « Ma journée » ; null = ceux visibles dans l'agenda du téléphone. Distinct de [calendarModes]. */
+    val dayCalendars: Set<Long>? = null,
 )
 
 /** Jour marqué à la main dans le calendrier : congé (ne pas sonner) ou jour forcé (sonner quand même). */

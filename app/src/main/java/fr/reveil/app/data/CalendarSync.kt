@@ -23,7 +23,7 @@ object CalendarSync {
     private const val TAG = "CalendarSync"
     private const val WINDOW_DAYS = 120L
 
-    data class CalendarInfo(val id: Long, val name: String, val account: String)
+    data class CalendarInfo(val id: Long, val name: String, val account: String, val visible: Boolean = true)
 
     fun hasPermission(ctx: Context) =
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -36,9 +36,9 @@ object CalendarSync {
         runCatching {
             ctx.contentResolver.query(
                 CalendarContract.Calendars.CONTENT_URI,
-                arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME),
+                arrayOf(CalendarContract.Calendars._ID, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.VISIBLE),
                 null, null, CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
-            )?.use { c -> while (c.moveToNext()) out += CalendarInfo(c.getLong(0), c.getString(1) ?: "?", c.getString(2) ?: "") }
+            )?.use { c -> while (c.moveToNext()) out += CalendarInfo(c.getLong(0), c.getString(1) ?: "?", c.getString(2) ?: "", c.getInt(3) == 1) }
         }.onFailure { Log.w(TAG, "Liste des agendas impossible", it) }
         return out
     }
