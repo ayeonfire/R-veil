@@ -28,6 +28,7 @@ object DayEventsReader {
                 arrayOf(
                     Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END, Instances.ALL_DAY, Instances.CALENDAR_ID,
                     Instances.CALENDAR_DISPLAY_NAME, Instances.VISIBLE, Instances.STATUS, Instances.SELF_ATTENDEE_STATUS,
+                    Instances.CALENDAR_COLOR,
                 ),
                 null, null, null,
             )?.use { c ->
@@ -38,7 +39,7 @@ object DayEventsReader {
                     if (c.getInt(9) == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue
                     out += DayEvent(
                         c.getLong(0), c.getString(1).orEmpty().ifBlank { "Sans titre" }, c.getLong(2), c.getLong(3),
-                        c.getInt(4) == 1, cal, c.getString(6).orEmpty(),
+                        c.getInt(4) == 1, cal, c.getString(6).orEmpty(), c.getInt(10) or (0xFF shl 24),
                     )
                 }
             }

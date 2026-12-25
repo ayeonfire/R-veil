@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.reveil.app.ui.theme.ReveilTheme
+import fr.reveil.app.ui.SlideToStop
 import fr.reveil.app.ui.ringGradient
 import fr.reveil.app.reveil
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -175,12 +176,14 @@ private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model
                 }
                 Spacer(Modifier.height(14.dp))
             }
-            Button(
+            // Un minuteur s'arrête d'un appui ; un réveil demande un vrai geste.
+            if (!state.isTimer) SlideToStop(onStop)
+            else Button(
                 onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onStop() },
                 modifier = Modifier.fillMaxWidth().height(if (state.canSnooze) 84.dp else 120.dp),
                 shape = SquircleShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = SoftRed, contentColor = white),
-            ) { Text(if (state.isTimer) "ARRÊTER" else "ARRÊTER LE RÉVEIL", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
+            ) { Text("ARRÊTER", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
             Spacer(Modifier.height(28.dp))
         }
     }

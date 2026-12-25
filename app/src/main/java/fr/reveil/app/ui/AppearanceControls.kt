@@ -193,10 +193,7 @@ private fun RingPreviewDialog(s: AppSettings, accent: Color, vm: MainViewModel, 
                 Text("07:30", color = Color.White, fontSize = 110.sp, fontWeight = FontWeight.ExtraLight)
                 Text("Lundi 12 janvier", color = Color(0xFFBED3C3), fontSize = 20.sp)
                 Spacer(Modifier.weight(1f))
-                Box(
-                    Modifier.fillMaxWidth().height(70.dp).clip(SquircleShape(24.dp)).background(Color(0xFFCE6A6B)),
-                    contentAlignment = Alignment.Center,
-                ) { Text("ARRÊTER LE RÉVEIL", color = Color.White, fontWeight = FontWeight.Bold) }
+                SlideTrack()
                 Spacer(Modifier.height(16.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RingTheme.entries.forEach { r -> FilterChip(selected = r == t, onClick = { t = r }, label = { Text(ringThemeLabel(r)) }) }
