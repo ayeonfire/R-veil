@@ -1,0 +1,24 @@
+        fr.reveil.app
+    RTC_WAKEUP #46: Alarm{22f1bb7 type 0 origWhen 1798349401000 whenElapsed 159333272 fr.reveil.app}
+      tag=*walarm*:fr.reveil.app.REFRESH
+      operation=PendingIntent{f0abf24: PendingIntentRecord{7a88a8d fr.reveil.app broadcastIntent}}
+    RTC_WAKEUP #50: Alarm{9417e45 type 0 origWhen 1798435800000 whenElapsed 245732272 fr.reveil.app}
+      tag=*walarm*:fr.reveil.app.FIRE
+        showIntent=PendingIntent{3b9f99a: PendingIntentRecord{75862cb fr.reveil.app startActivity}}
+      operation=PendingIntent{2be1aa8: PendingIntentRecord{d00b9c1 fr.reveil.app broadcastIntent}}
+    RTC_WAKEUP #52: Alarm{81e30fd type 0 origWhen 1798435845000 whenElapsed 245777272 fr.reveil.app}
+      tag=*walarm*:fr.reveil.app.BACKUP_FIRE
+      operation=PendingIntent{87621f2: PendingIntentRecord{bd06043 fr.reveil.app broadcastIntent}}
+    RTC_WAKEUP #53: Alarm{bdf96c0 type 0 origWhen 1799899800000 whenElapsed 1709732273 fr.reveil.app}
+      tag=*walarm*:fr.reveil.app.FIRE
+        showIntent=PendingIntent{6a1dff9: PendingIntentRecord{75862cb fr.reveil.app startActivity}}
+      operation=PendingIntent{8c06b3e: PendingIntentRecord{a8ebd9f fr.reveil.app broadcastIntent}}
+    RTC_WAKEUP #54: Alarm{4875eec type 0 origWhen 1799899845000 whenElapsed 1709777273 fr.reveil.app}
+      tag=*walarm*:fr.reveil.app.BACKUP_FIRE
+      operation=PendingIntent{31782b5: PendingIntentRecord{7d3fd4a fr.reveil.app broadcastIntent}}
+  Next wake from idle: Alarm{9417e45 type 0 origWhen 1798435800000 whenElapsed 245732272 fr.reveil.app}
+    tag=*walarm*:fr.reveil.app.FIRE
+      showIntent=PendingIntent{3b9f99a: PendingIntentRecord{75862cb fr.reveil.app startActivity}}
+    operation=PendingIntent{2be1aa8: PendingIntentRecord{d00b9c1 fr.reveil.app broadcastIntent}}
+          type=RTC_WAKEUP tag=*walarm*:fr.reveil.app.SNOOZE_BACKUP 
+          type=RTC_WAKEUP tag=*walarm*:fr.reveil.app.SNOOZE_FIRE 
