@@ -197,6 +197,7 @@ private fun SelectionPanel(data: AppData, vm: MainViewModel, days: List<LocalDat
                         if (l == null) "Lecture…"
                         else DayAgenda.summary(l, if (day == LocalDate.now()) System.currentTimeMillis() else null, ZoneId.systemDefault()) ?: "Rien à venir ce jour-là"
                     },
+                    dot = st.events?.let { DayAgenda.next(it, if (day == LocalDate.now()) System.currentTimeMillis() else null) }?.color,
                 ) { onDay(day) }
             } else {
                 Text("${days.size} jours", style = MaterialTheme.typography.titleLarge)
