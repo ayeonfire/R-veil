@@ -14,7 +14,7 @@
 | Volume progressif (linéaire, douce, accélérée, personnalisée) + aperçu courbe + test | Implémenté |
 | Snooze (durée, nombre, comportement après la dernière) | Implémenté ; B = « sonne jusqu'à l'arrêt », A = arrêt auto après le délai réglé |
 | Vibration : off / on / suit le volume, 4 motifs | Implémenté. « Synchronisée » = intensité suivant le volume, pas le rythme musical |
-| Écran de réveil plein écran, 2 gros boutons | Implémenté |
+| Écran de réveil plein écran, relance et arrêt | Implémenté |
 | Prochain réveil : carte, notification à compte à rebours système, widget | Implémenté. Pas de widget d'écran verrouillé |
 | Calendrier 28 jours (parité, fériés, exceptions) | Implémenté (liste, pas de grille mensuelle) |
 | Thème clair/sombre/auto, palette officielle | Implémenté |
