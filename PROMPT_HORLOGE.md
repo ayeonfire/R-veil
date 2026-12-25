@@ -49,7 +49,7 @@ Désactiver une alarme récurrente → demander « seulement la prochaine fois �
 **Rappel du coucher** (sommeil souhaité + temps d'endormissement).
 **Sauvegarde** : export/import JSON validé (copie de sécurité avant import), sauvegarde automatique dans un dossier choisi, sauvegarde Android (Google) ; l'export contient alarmes, congés, exceptions, réglages ; jamais de secrets.
 **Personnalisation** : thème clair/sombre/auto, couleur d'accent, fond de l'écran de réveil. Palette officielle : #212E53 #4A919E #BED3C3 #EBACA2 #CE6A6B.
-**Écran de réveil** : heure, nom, deux gros boutons (« ARRÊTER LE RÉVEIL », « RELANCER DANS X MIN »), sobre, lisible dans le noir ; aucune animation gênante.
+**Écran de réveil** : heure, nom, un gros bouton « RELANCER DANS X MIN » et un rail « Glisser pour arrêter » (ou maintenir 2 s), sobre, lisible dans le noir ; aucune animation gênante.
 **Aide** : journal des modifications et journal des sonneries dans les Paramètres.
 
 ## 6. Règles d'ergonomie (leçons)

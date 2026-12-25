@@ -46,4 +46,6 @@ Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), AP
 | Calendrier : consulter, puis Normal / Congé / Forcer sur un ou plusieurs jours | Implémenté. Les filtres de points disparaissent : l'heure du réveil remplace les points |
 | Jours sans réveil réunis sur une page ; paramètres en huit lignes | Implémenté |
 | Ambiances Épurée, Aube, Classique | Implémenté. Police Figtree (licence OFL, `LICENSE-Figtree.txt`), sauf sur l'écran de sonnerie |
-| Glisser pour arrêter, appui long de secours, journée après l'arrêt | **À faire** (version suivante, écran de sonnerie inchangé ici) |
+| Glisser pour arrêter un réveil, ou maintenir 2 s ; « Arrêter » reste dans la notification | Implémenté, essayé sur téléphone simulé, à valider sur appareil |
+| Agendas affichés au choix, pastille à leur couleur | Implémenté |
+| Journée affichée après l'arrêt du réveil | **À faire** |

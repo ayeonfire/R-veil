@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -127,16 +130,30 @@ fun DayScreen(data: AppData, vm: MainViewModel, initial: LocalDate, onBack: () -
                 val calendars = remember(tick) { CalendarSync.listCalendars(ctx) }
                 val shown = data.settings.dayCalendars ?: calendars.filter { it.visible }.map { it.id }.toSet()
                 Section("Agendas affichés", calendars.filter { it.id in shown }.joinToString(", ") { it.name }.ifEmpty { "Aucun" }) {
-                    calendars.forEach { c ->
-                        ToggleRow(c.name, c.id in shown, subtitle = c.account) { on ->
-                            vm.updateSettings { it.copy(dayCalendars = if (on) shown + c.id else shown - c.id) }
-                        }
+                    calendars.groupBy { it.account }.forEach { (account, list) ->
+                        Text(account, style = MaterialTheme.typography.labelLarge, color = muted)
+                        list.forEach { c -> CalendarChoice(c, c.id in shown) { on -> vm.updateSettings { it.copy(dayCalendars = if (on) shown + c.id else shown - c.id) } } }
                     }
+                    Text(
+                        if (calendars.isEmpty()) "Aucun agenda sur ce téléphone."
+                        else "Un agenda manque ? Dans Google Agenda, ouvrez Paramètres, touchez son nom et activez la synchronisation.",
+                        style = MaterialTheme.typography.bodySmall, color = muted,
+                    )
                 }
             }
             LinkRow("Agendas qui coupent les réveils", "Un choix séparé, dans Jours sans réveil", onClick = onNoRing)
         }
     }
+}
+
+@Composable
+private fun CalendarChoice(c: CalendarSync.CalendarInfo, on: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox, onValueChange = onChange).heightIn(min = 48.dp),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+) {
+    CalendarDot(c.color)
+    Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    Checkbox(checked = on, onCheckedChange = null)
 }
 
 @Composable
@@ -157,10 +174,13 @@ private fun EventRow(e: DayEvent, day: LocalDate, zone: ZoneId, onClick: () -> U
         )
         Column(Modifier.weight(1f)) {
             Text(e.title, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-            Text(
-                listOf(if (e.allDay) "Toute la journée" else "Jusqu'à ${at(e.endMs)}", e.calendar).filter { it.isNotBlank() }.joinToString(", "),
-                style = MaterialTheme.typography.bodyMedium, color = muted,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CalendarDot(e.color)
+                Text(
+                    listOf(if (e.allDay) "Toute la journée" else "Jusqu'à ${at(e.endMs)}", e.calendar).filter { it.isNotBlank() }.joinToString(", "),
+                    style = MaterialTheme.typography.bodyMedium, color = muted,
+                )
+            }
         }
     }
 }

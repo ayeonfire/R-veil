@@ -51,6 +51,8 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 49 | « Ma journée » | M : autoriser l'agenda, comparer avec Google Agenda, refuser l'autorisation |
 | 50 | Ambiances | A `sky_is_dark_enough_for_text_at_any_hour` + M : les trois, en clair et en sombre |
 | 51 | Réveil désactivé modifié puis enregistré | M : il reste désactivé |
+| 52 | Glisser pour arrêter | A `slide_needs_most_of_the_track` + M : appui bref → continue de sonner ; glissement court → revient ; glissement complet → arrêt ; appui de 2 s → arrêt ; TalkBack, double appui → arrêt |
+| 53 | Couleurs et choix des agendas | A `highlighted_event_matches_the_summary` + M : comparer avec Google Agenda |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

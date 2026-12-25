@@ -39,6 +39,21 @@ class HomeAndDayTest {
         assertEquals("12:30 Repas, puis 2 événements", DayAgenda.summary(l, null, paris))
     }
 
+    @Test fun highlighted_event_matches_the_summary() {
+        val noel = DayEvent(2, "Noël", utcDay(25), utcDay(26), true, 1, "Fêtes", 1)
+        val l = listOf(noel, ev("Repas", at(25, 12, 30), at(25, 16)).copy(color = 2))
+        assertEquals(2, DayAgenda.next(l, at(25, 9).ms())?.color)
+        assertEquals(1, DayAgenda.next(l, at(25, 17).ms())?.color)
+        assertNull(DayAgenda.next(emptyList(), null))
+    }
+
+    @Test fun slide_needs_most_of_the_track() {
+        assertFalse(SlideStop.reached(0f, 800f, true)) // simple appui
+        assertFalse(SlideStop.reached(400f, 800f, true)); assertTrue(SlideStop.reached(570f, 800f, true))
+        assertFalse(SlideStop.reached(570f, 800f, false)); assertTrue(SlideStop.reached(750f, 800f, false))
+        assertFalse(SlideStop.reached(0f, 0f, true)) // écran pas encore mesuré
+    }
+
     @Test fun silent_day_says_why() {
         val noel = LocalDate.of(2026, 12, 25)
         val d = AppData(alarms = listOf(work))

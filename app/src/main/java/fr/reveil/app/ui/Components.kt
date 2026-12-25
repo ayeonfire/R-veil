@@ -18,6 +18,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -165,9 +166,14 @@ fun Block(modifier: Modifier = Modifier, spacing: androidx.compose.ui.unit.Dp = 
     }
 }
 
+/** Pastille à la couleur de l'agenda ; le contour la garde visible quand cette couleur est proche du fond. */
+@Composable
+fun CalendarDot(color: Int, modifier: Modifier = Modifier) =
+    Box(modifier.size(12.dp).clip(CircleShape).background(Color(color)).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
+
 /** Ligne qui ouvre une page. */
 @Composable
-fun LinkRow(title: String, subtitle: String, divider: Boolean = true, onClick: () -> Unit) {
+fun LinkRow(title: String, subtitle: String, divider: Boolean = true, dot: Int? = null, onClick: () -> Unit) {
     if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).heightIn(min = 64.dp).padding(vertical = 10.dp),
@@ -175,7 +181,10 @@ fun LinkRow(title: String, subtitle: String, divider: Boolean = true, onClick: (
     ) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (dot != null) CalendarDot(dot, Modifier.padding(end = 8.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

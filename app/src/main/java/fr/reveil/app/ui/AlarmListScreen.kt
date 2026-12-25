@@ -418,6 +418,7 @@ private fun DayRow(data: AppData, onClick: () -> Unit) {
                 state.events == null -> "Lecture de l'agenda…"
                 else -> DayAgenda.summary(state.events, System.currentTimeMillis(), java.time.ZoneId.systemDefault()) ?: "Rien d'autre aujourd'hui"
             },
+            dot = state.events?.let { DayAgenda.next(it, System.currentTimeMillis()) }?.color,
             onClick = onClick,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

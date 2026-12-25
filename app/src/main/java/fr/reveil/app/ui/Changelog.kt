@@ -8,6 +8,8 @@ object Changelog {
             "Accueil repensé : le prochain réveil en très grand, « Sauter » et « Décaler de 15 min » avec annulation, et la raison quand rien ne sonne (férié, congé…).",
             "Minuteurs lancés en un appui depuis l'accueil.",
             "« Ma journée » : les événements de votre agenda sur l'accueil, dans le calendrier et sur une page dédiée. Afficher un agenda ne coupe jamais un réveil.",
+            "Choix des agendas affichés, compte par compte, avec une pastille à la couleur de chacun.",
+            "Arrêt du réveil : glisser, ou maintenir 2 secondes. Un appui par erreur ne l'arrête plus ; la relance et les minuteurs restent en un appui.",
             "Calendrier : nouvel onglet, avec l'heure du réveil sous chaque jour. Toucher un jour le consulte ; il ne devient un congé qu'avec le bouton « Congé ».",
             "Jours sans réveil : fériés, congés, agenda et exceptions réunis sur une seule page.",
             "Paramètres : un sommaire de huit lignes, avec l'état des autorisations en premier.",
