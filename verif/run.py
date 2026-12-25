@@ -49,23 +49,14 @@ def tap(t,exact=True,last=False):
 def back(): sh('input keyevent 4'); time.sleep(1.2)
 def swipe(): sh('input swipe 540 1900 540 500 300'); time.sleep(1)
 adb('logcat','-c')
-W,H=[int(v) for v in re.search(r'(\d+)x(\d+)',sh('wm size')).groups()]
-def ringing(): return 'AlarmService' in sh(f'dumpsys activity services {PK}')
-def audio(): return [l.strip()[:200] for l in sh('dumpsys audio').splitlines() if 'USAGE_ALARM' in l and 'started' in l][:2]
-def track():
-    e=[e for e in re.findall(r'<node [^>]*>',dump()) if 'content-desc="Arrêter le réveil"' in e]
-    return [int(v) for v in re.findall(r'\d+',re.search(r'bounds="([^"]*)"',e[0])[1])] if e else None
-res=[]
-def ring(tag):
-    seed(); tap('Prêt à sonner',False); swipe(); swipe(); tap('Tester : sonner dans 1 minute'); sh('input keyevent 223'); time.sleep(68)
-    b=None
-    for k in range(5):
-        b=track()
-        if b: break
-        time.sleep(1)
-    res.append((tag,'sonne',ringing(),'son',audio(),'rail',b)); return b
-seed(quickTimers=[20,60]); tap('20 s'); sh('input keyevent 223'); time.sleep(26); shot('minuteur-ecran-eteint'); res.append(('minuteur sonne',ringing(),audio(),'rail',track())); tap('ARRÊTER'); time.sleep(2); res.append(('minuteur arrêté en un appui',ringing()))
-sh('input keyevent 224'); seed(quickTimers=[8,60]); tap('8 s'); time.sleep(10); shot('minuteur-ecran-allume'); res.append(('minuteur sonne, écran allumé',ringing())); sh(f'input tap {W*87//332} {H*127//738}'); time.sleep(2); res.append(('arrêté depuis la notification',ringing())); shot('apres-notification')
-tap('Paramètres'); tap('Apparence'); swipe(); swipe(); tap('Aperçu plein écran'); shot('apercu')
-open('out/gestes.txt','w').write('\n'.join(map(str,res)))
+def sw(t):
+    e=[e for e in re.findall(r'<node [^>]*>',dump()) if f'content-desc="{t}"' in e][0]
+    b=[int(v) for v in re.findall(r'\d+',re.search(r'bounds="([^"]*)"',e)[1])]; return (b[0]+b[2])//2,(b[1]+b[3])//2,'checked="true"' in e
+seed(); shot('accueil')
+x,y,av=sw('Réveil Week-end'); sh(f'input tap {x} {y}'); time.sleep(2); _,_,ap=sw('Réveil Week-end'); print('interrupteur',av,'->',ap); shot('allume')
+tap('Paramètres'); tap('Ma journée'); time.sleep(1); shot('reglage')
+sh('settings put global animator_duration_scale 10'); seed()
+x,y,_=sw('Réveil Week-end'); sh(f'input tap {x} {y}')
+for k in range(7): shot(f'mouvement{k}')
+sh('settings put global animator_duration_scale 0'); seed(ambiance='AUBE'); shot('aube'); seed(theme='DARK'); shot('sombre'); tap('Minuteur'); shot('minuteur')
 open('out/crash.txt','w').write(adb('logcat','-d','-s','AndroidRuntime:E').stdout)
