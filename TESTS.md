@@ -53,6 +53,7 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 51 | Réveil désactivé modifié puis enregistré | M : il reste désactivé |
 | 52 | Glisser pour arrêter | A `slide_needs_most_of_the_track` + M : appui bref → continue de sonner ; glissement court → revient ; glissement complet → arrêt ; appui de 2 s → arrêt ; TalkBack, double appui → arrêt |
 | 53 | Couleurs et choix des agendas | A `highlighted_event_matches_the_summary` + M : comparer avec Google Agenda |
+| 54 | Interrupteurs : écrasement pendant le mouvement | A `switch_thumb_squashes_only_while_moving` + M : fluide, et immobile si les animations sont coupées |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

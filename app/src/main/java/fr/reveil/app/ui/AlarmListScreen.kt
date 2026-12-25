@@ -52,8 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -533,10 +531,9 @@ private fun AlarmRow(
                     style = MaterialTheme.typography.labelLarge, color = if (LocalAmbiance.current == Ambiance.AUBE) cs.onSurface else cs.error,
                 )
             }
-            if (!selecting) Switch(
-                modifier = Modifier.padding(start = 12.dp).semantics { contentDescription = "Réveil ${a.label.ifBlank { alarmLine(a) }}" },
-                checked = a.enabled, onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = cs.secondary, checkedThumbColor = cs.surface),
+            if (!selecting) SquashSwitch(
+                a.enabled, onToggle,
+                Modifier.padding(start = 12.dp).semantics { contentDescription = "Réveil ${a.label.ifBlank { alarmLine(a) }}" },
             )
         }
     }
