@@ -61,6 +61,20 @@ class HomeAndDayTest {
         assertTrue(22 * w + 10 < 52) // le curseur étiré tient dans le rail
     }
 
+    @Test fun closest_ring_comes_first_even_when_postponed() {
+        val now = at(28, 0)
+        val other = Alarm(2, label = "Autre", minuteOfDay = 480)
+        val d = AppData(alarms = listOf(other, work))
+        fun order(x: AppData) = x.alarms.sortedBy { nextRing(it, x, now) }.map { it.id }
+        assertEquals(listOf(1, 2), order(d))
+        val postponed = UpcomingActions.postpone(d, RingTarget(1, false, at(28, 6, 30).ms()), 15, now)
+        assertEquals(at(28, 6, 45).toInstant(), nextRing(postponed.alarms.first { it.id == 1 }, postponed, now))
+        assertEquals(listOf(1, 2), order(postponed))
+        val skipped = UpcomingActions.skip(d, RingTarget(1, false, at(28, 6, 30).ms()), now)
+        assertEquals(listOf(2, 1), order(skipped)) // sauté : l'autre passe devant
+        assertNull(nextRing(work.copy(enabled = false), d, now))
+    }
+
     @Test fun silent_day_says_why() {
         val noel = LocalDate.of(2026, 12, 25)
         val d = AppData(alarms = listOf(work))

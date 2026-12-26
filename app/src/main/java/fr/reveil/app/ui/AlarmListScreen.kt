@@ -93,6 +93,7 @@ import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.domain.RingTarget
 import fr.reveil.app.domain.exceptionsFor
+import fr.reveil.app.domain.nextRing
 import fr.reveil.app.domain.silentReason
 import fr.reveil.app.model.Alarm
 import fr.reveil.app.model.Ambiance
@@ -142,7 +143,7 @@ fun AlarmListScreen(
     val showUpdate = data.settings.updateCheck && newVersion != null
 
     // Du réveil le plus proche (en haut) au plus lointain (en bas) ; les alarmes sans prochaine sonnerie à la fin.
-    val nextMap = remember(data, now) { data.alarms.associate { it.id to NextOccurrence.nextForAlarm(it, data, now)?.toInstant() } }
+    val nextMap = remember(data, now) { data.alarms.associate { it.id to nextRing(it, data, now) } }
     val sorted = remember(data, nextMap) {
         data.alarms.sortedWith(
             compareBy<Alarm>({ nextMap[it.id] == null }, { nextMap[it.id] ?: Instant.MAX }, { it.minuteOfDay }),

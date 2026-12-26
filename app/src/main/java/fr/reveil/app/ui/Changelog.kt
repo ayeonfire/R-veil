@@ -7,6 +7,7 @@ object Changelog {
         Entry("2.1", "25 déc. 2026", listOf(
             "Accueil consacré aux réveils : les minuteurs se lancent depuis leur onglet, toujours en un appui.",
             "Interrupteurs en forme de squircle, dont le curseur s'écrase un peu pendant le mouvement (sauf si les animations sont réduites).",
+            "Un réveil décalé ou relancé reste en haut de la liste tant que c'est lui qui sonne en premier.",
         )),
         Entry("2.0", "25 déc. 2026", listOf(
             "Accueil repensé : le prochain réveil en très grand, « Sauter » et « Décaler de 15 min » avec annulation, et la raison quand rien ne sonne (férié, congé…).",
