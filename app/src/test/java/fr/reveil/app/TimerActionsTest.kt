@@ -20,6 +20,20 @@ class TimerActionsTest {
         assertEquals(idle.timers[1], paused.timers[1])
     }
 
+    @Test fun icon_shortcuts_offer_four_useful_durations() {
+        assertEquals(listOf(300, 600, 900, 1800), TimerActions.shortcuts(listOf(60, 180, 300, 600, 900, 1800, 3600)))
+        assertEquals(listOf(60, 180, 600), TimerActions.shortcuts(listOf(600, 180, 60)))
+        assertTrue(TimerActions.shortcuts(emptyList()).isEmpty())
+    }
+
+    @Test fun icon_shortcut_reuses_an_idle_timer_but_never_a_named_or_running_one() {
+        val one = TimerActions.quickStart(idle, 60_000, now)
+        assertEquals(2, one.timers.size); assertEquals(now + 60_000, one.timers[1].endsAt)
+        val two = TimerActions.quickStart(one, 60_000, now + 1)
+        assertEquals(3, two.timers.size); assertEquals(now + 60_000, two.timers[1].endsAt)
+        assertEquals("Pâtes", TimerActions.quickStart(idle, 600_000, now).timers.single { !it.running && it.durationMs == 600_000L }.label)
+    }
+
     @Test fun double_tap_or_deleted_timer_changes_nothing() {
         val run = TimerActions.start(idle, 1, now)
         assertEquals(run, TimerActions.start(run, 1, now + 5_000))

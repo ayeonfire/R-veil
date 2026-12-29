@@ -4,6 +4,11 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("2.3", "29 déc. 2026", listOf(
+            "Vérification du soir (20 h, réglable dans Sommeil et profils) : une notification si un rendez-vous du lendemain tombe trop tôt, avec un bouton pour avancer cette seule sonnerie.",
+            "Même notification si aucun réveil ne sonnera le lendemain alors qu'un était prévu (férié, congé, réveil sauté).",
+            "Appui long sur l'icône de l'application : lancer un minuteur sans l'ouvrir.",
+        )),
         Entry("2.2", "29 déc. 2026", listOf(
             "Les événements du jour s'affichent quand le réveil sonne (désactivable dans « Ma journée »).",
             "Notification du prochain réveil : « Alarme dans 36:29 », avec un décompte en direct.",

@@ -22,6 +22,8 @@ object Notifications {
     const val CH_SUNRISE = "sunrise"
     const val ID_SUNRISE = 1005
     const val ID_SKIPPED = 1006
+    const val CH_EVENING = "evening"
+    const val ID_EVENING = 1007
 
     fun createChannels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -55,7 +57,10 @@ object Notifications {
             setSound(null, null); enableVibration(false); setShowBadge(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        nm.createNotificationChannels(listOf(ring, next, bed, next2, running, sunrise))
+        val evening = NotificationChannel(CH_EVENING, "Vérification du soir", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = "Rendez-vous trop tôt ou jour sans réveil, la veille au soir"
+        }
+        nm.createNotificationChannels(listOf(ring, next, bed, next2, running, sunrise, evening))
         nm.deleteNotificationChannel(CH_STOPWATCH_OLD)
     }
 

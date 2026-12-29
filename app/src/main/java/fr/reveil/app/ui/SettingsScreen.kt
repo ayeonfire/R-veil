@@ -122,7 +122,7 @@ fun SettingsScreen(data: AppData, onBack: () -> Unit, onOpen: (String) -> Unit) 
             LinkRow("Ma journée", if (s.showDayOnHome) "Agenda affiché sur l'accueil" else "Agenda masqué de l'accueil") { onOpen("day") }
             LinkRow("Sons et nouveaux réveils", "Modèle de réveil, YouTube Music") { onOpen(SettingsPage.SOUNDS) }
             LinkRow("Apparence", "Ambiance ${s.ambiance.label()}, couleurs, écran du réveil") { onOpen(SettingsPage.LOOK) }
-            LinkRow("Sommeil et profils", "Coucher, lever de soleil, profils, statistiques") { onOpen(SettingsPage.SLEEP) }
+            LinkRow("Sommeil et profils", "Vérification du soir, coucher, lever de soleil, profils") { onOpen(SettingsPage.SLEEP) }
             LinkRow("Sauvegarde", if (backup) "Automatique, activée" else "Automatique désactivée") { onOpen(SettingsPage.BACKUP) }
             LinkRow("Version ${BuildConfig.VERSION_NAME}", newVersion?.let { "Version $it disponible" } ?: "Nouveautés et mises à jour") { onOpen(SettingsPage.ABOUT) }
         }
@@ -137,6 +137,7 @@ fun SettingsSubScreen(page: String, data: AppData, vm: MainViewModel, onBack: ()
         SettingsPage.SOUNDS -> SubPage("Sons et nouveaux réveils", onBack) { TemplateGroup(data, vm); MusicGroup(data, vm) }
         SettingsPage.LOOK -> LookPage(data, vm, onBack)
         SettingsPage.SLEEP -> SubPage("Sommeil et profils", onBack) {
+            EveningGroup(data, vm)
             BedtimeGroup(data, vm)
             SunriseGroup(data, vm)
             ProfilesGroup(data, vm)
@@ -544,6 +545,27 @@ private fun AppPickerDialog(onDismiss: () -> Unit, onPick: (String) -> Unit) {
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Annuler") } },
     )
+}
+
+@Composable
+private fun EveningGroup(data: AppData, vm: MainViewModel) {
+    val s = data.settings
+    val resume = rememberOnResumeCounter()
+    val ctx = LocalContext.current
+    val calendar = remember(resume) { fr.reveil.app.data.CalendarSync.hasPermission(ctx) }
+    Group("Vérification du soir") {
+        ToggleRow(
+            "Me prévenir la veille", s.eveningCheck,
+            subtitle = "Rendez-vous trop tôt ou jour sans réveil. Vos réveils ne changent jamais seuls.",
+        ) { v -> vm.updateSettings { it.copy(eveningCheck = v) } }
+        if (s.eveningCheck) {
+            Text("Heure de la vérification", style = MaterialTheme.typography.bodyMedium)
+            ChipRow(listOf(18, 19, 20, 21, 22).map { it * 60 }, s.eveningMinute, { "${it / 60} h" }) { v -> vm.updateSettings { it.copy(eveningMinute = v) } }
+            Text("Temps voulu entre le réveil et le premier rendez-vous", style = MaterialTheme.typography.bodyMedium)
+            ChipRow(listOf(30, 45, 60, 90, 120), s.prepMinutes, { "$it min" }) { v -> vm.updateSettings { it.copy(prepMinutes = v) } }
+            if (!calendar) Text("Les rendez-vous ne sont pas vérifiés : autorisez la lecture de l'agenda dans « Ma journée ».", style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 @Composable

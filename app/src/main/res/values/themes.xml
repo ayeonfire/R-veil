@@ -2,4 +2,5 @@
     <style name="Theme.Reveil" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window_bg</item>
     </style>
+    <style name="Theme.Reveil.NoDisplay" parent="android:Theme.NoDisplay" />
 </resources>

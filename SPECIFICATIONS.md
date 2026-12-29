@@ -47,5 +47,7 @@ Hypothèses : minSdk 27, compileSdk/targetSdk 35 (fonctionne sur Android 16), AP
 | Jours sans réveil réunis sur une page ; paramètres en huit lignes | Implémenté |
 | Ambiances Épurée, Aube, Classique | Implémenté. Police Figtree (licence OFL, `LICENSE-Figtree.txt`), sauf sur l'écran de sonnerie |
 | Glisser pour arrêter un réveil, ou maintenir 2 s ; « Arrêter » reste dans la notification | Implémenté, essayé sur téléphone simulé, à valider sur appareil |
+| Vérification du soir (2.3) : rendez-vous trop tôt, jour sans réveil ; prévient sans rien modifier | Implémenté, à valider sur appareil |
+| Minuteur depuis l'icône (2.3) | Implémenté, à valider sur appareil |
 | Agendas affichés au choix, pastille à leur couleur | Implémenté |
 | Journée affichée après l'arrêt du réveil | **À faire** |

@@ -150,6 +150,11 @@ data class AppSettings(
     val bedtimeEnabled: Boolean = false,
     val sleepMinutes: Int = 480,
     val fallAsleepMinutes: Int = 15,
+    /** Vérification du soir : prévenir d'un rendez-vous trop tôt ou d'un jour sans réveil. */
+    val eveningCheck: Boolean = true,
+    val eveningMinute: Int = 20 * 60,
+    /** Temps voulu entre le réveil et le premier rendez-vous. */
+    val prepMinutes: Int = 60,
     /** Couleur d'accent #RRGGBB ; vide = turquoise officiel. */
     val accentHex: String = "",
     val ringTheme: RingTheme = RingTheme.NIGHT,
@@ -230,6 +235,8 @@ data class AppData(
     val profiles: List<Profile> = emptyList(),
     /** Statistiques de réveil (60 derniers arrêts). */
     val ringStats: List<RingStat> = emptyList(),
+    /** Dernière raison d'un jour sans réveil annoncée le soir (non répétée tant qu'elle dure). */
+    val silentTold: String = "",
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

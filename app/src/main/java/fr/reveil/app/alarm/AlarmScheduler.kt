@@ -28,6 +28,7 @@ object AlarmScheduler {
     const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
     const val ACTION_SKIP_NEXT = "fr.reveil.app.SKIP_NEXT"
     const val ACTION_POSTPONE = "fr.reveil.app.POSTPONE"
+    const val ACTION_MOVE = "fr.reveil.app.MOVE"
     const val ACTION_RESTORE = "fr.reveil.app.RESTORE"
     const val ACTION_SNOOZE_BACKUP = "fr.reveil.app.SNOOZE_BACKUP"
     private const val SNOOZE_BACKUP_OFFSET = 8_000_000
@@ -164,6 +165,7 @@ object AlarmScheduler {
         rescheduleTimers(ctx, data, nowMs)
         rescheduleStopwatch(ctx, data, nowMs)
         runCatching { BedtimeScheduler.schedule(ctx, data, now) }
+        runCatching { Evening.schedule(ctx, data, now) }
         scheduleRefresh(ctx, data, now)
         runCatching { scheduleSunrise(ctx, data, now) }
         runCatching { StopwatchNotifier.refresh(ctx, data) }

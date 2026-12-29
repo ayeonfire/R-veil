@@ -58,6 +58,8 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 56 | « demain » devient « aujourd'hui » à minuit | A `day_label_is_rewritten_at_midnight` + M : régler un réveil la veille, lire la notification le matin sans ouvrir l'appli |
 | 57 | Agenda sur l'écran de sonnerie | A `ring_screen_keeps_only_what_is_not_over` + M : téléphone verrouillé, événements visibles, boutons à leur place ; absent sur un minuteur ; option coupée → rien |
 | 58 | « Alarme dans … » dans la notification | M : le décompte avance, repliée, dépliée et écran verrouillé, en clair et en sombre ; les trois boutons restent |
+| 59 | Vérification du soir : rendez-vous trop tôt, jour muet, congés non répétés, avance puis retour | A `EveningCheckTest` + M : régler l'heure proche, créer un rendez-vous avant le réveil → notification ; « Réveil à … » → l'accueil l'affiche ; « Remettre à … » |
+| 60 | Raccourcis de minuteur sur l'icône | A `icon_shortcuts_offer_four_useful_durations`, `icon_shortcut_reuses_an_idle_timer_but_never_a_named_or_running_one` + M : appui long sur l'icône → minuteur lancé, notification visible, application non ouverte |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 onDispose { }
             }
+            LaunchedEffect(data.settings.quickTimers) { TimerShortcuts.publish(this@MainActivity, data.settings.quickTimers) }
             val reduce = remember { reduceMotion() }
             ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex, bgHex = data.settings.bgHex, ambiance = data.settings.ambiance) {
                 CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data, openAlarm, openTab) { openAlarm = null; openTab = null } }

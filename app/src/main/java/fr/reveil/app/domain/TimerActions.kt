@@ -25,6 +25,16 @@ object TimerActions {
         }
     }
 
+    /** Durées proposées en appui long sur l'icône (4 au plus, limite des lanceurs) : à partir de 5 min d'abord, puis les plus courtes. */
+    fun shortcuts(quick: List<Int>): List<Int> = quick.distinct().sorted().let { l -> (l.filter { it >= 300 } + l.filter { it < 300 }.reversed()).take(4).sorted() }
+
+    /** Lance un minuteur de cette durée, en reprenant s'il existe un minuteur identique, sans nom et à l'arrêt. */
+    fun quickStart(d: AppData, ms: Long, now: Long): AppData {
+        d.timers.firstOrNull { it.durationMs == ms && it.label.isBlank() && !it.running && it.pausedMs == 0L }?.let { return start(d, it.id, now) }
+        val id = (d.timers.maxOfOrNull { it.id } ?: 0) + 1
+        return start(d.copy(timers = d.timers + TimerItem(id, "", ms)), id, now)
+    }
+
     /** Minuteurs à afficher en notification : en marche et pas encore terminés, ou en pause. */
     fun visible(d: AppData, now: Long): List<TimerItem> = d.timers.filter { if (it.running) it.endsAt > now else it.pausedMs > 0 }
 }

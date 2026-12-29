@@ -26,6 +26,7 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         if (intent.action == AlarmScheduler.ACTION_POSTPONE) { AlarmSkip.target(intent)?.let { AlarmSkip.postpone(context, it) }; return }
+        if (intent.action == AlarmScheduler.ACTION_MOVE) { Evening.move(context, intent); return }
         if (intent.action == AlarmScheduler.ACTION_RESTORE) { AlarmSkip.restore(context, intent); return }
         when (intent.action) {
             AlarmScheduler.ACTION_SW_TOGGLE -> { StopwatchOps.toggle(context); return }
