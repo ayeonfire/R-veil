@@ -25,6 +25,11 @@ object Format {
         else -> d.format(dayF)
     }
 
+    /** Prochain minuit où [dayLabel] change pour une sonnerie à [at] (« demain », puis « aujourd'hui ») ; null si plus rien ne change avant. */
+    fun nextLabelChange(at: ZonedDateTime, now: ZonedDateTime): ZonedDateTime? = at.toLocalDate().let { d ->
+        listOf(d.minusDays(1), d).map { it.atStartOfDay(at.zone) }.firstOrNull { it.isAfter(now) && it.isBefore(at) }
+    }
+
     fun remaining(from: ZonedDateTime, to: ZonedDateTime): String {
         val mins = Duration.between(from, to).toMinutes().coerceAtLeast(0)
         val d = mins / 1440

@@ -4,7 +4,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.util.Log
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import fr.reveil.app.R
 import fr.reveil.app.domain.Format
@@ -41,14 +43,22 @@ object NextAlarmDisplay {
         val detail = listOf(
             Format.dayLabel(next.at.toLocalDate()), next.label, if (!next.snoozed) "" else if (data.isPostponed(next.alarmId)) "décalé" else "relance",
         ).filter { it.isNotBlank() }.joinToString(" · ")
+        val atMs = next.at.toInstant().toEpochMilli()
+        // « Alarme dans 36:29 » : décompte tenu par le système, sans réveiller l'application chaque minute.
+        val body = RemoteViews(ctx.packageName, R.layout.notif_next_alarm).apply {
+            setChronometer(R.id.n_countdown, SystemClock.elapsedRealtime() + atMs - System.currentTimeMillis(), "Alarme dans %s", true)
+            setChronometerCountDown(R.id.n_countdown, true)
+            setTextViewText(R.id.n_info, "${Format.time(next.at)} · $detail")
+        }
         val b = NotificationCompat.Builder(ctx, Notifications.CH_NEXT2)
             .setSmallIcon(R.drawable.ic_stat_alarm)
             .setContentTitle("Prochain réveil : ${Format.time(next.at)}")
             .setContentText(detail)
-            .setWhen(next.at.toInstant().toEpochMilli())
-            .setShowWhen(true)
-            .setUsesChronometer(true)
-            .setChronometerCountDown(true)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(body)
+            .setCustomBigContentView(body)
+            .setWhen(atMs)
+            .setShowWhen(false) // le décompte est déjà dans le texte
             .setSilent(true)
             .setOngoing(true)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -56,7 +66,7 @@ object NextAlarmDisplay {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open)
         // Boutons visibles en dépliant la notification. Écran verrouillé : Android demande d'abord de déverrouiller (toucher accidentel).
-        val t = RingTarget(next.alarmId, next.snoozed, next.at.toInstant().toEpochMilli())
+        val t = RingTarget(next.alarmId, next.snoozed, atMs)
         fun action(title: String, pi: PendingIntent) =
             b.addAction(NotificationCompat.Action.Builder(0, title, pi).setAuthenticationRequired(true).build())
         action("Ignorer", broadcast(ctx, 21, AlarmScheduler.ACTION_SKIP_NEXT, t))

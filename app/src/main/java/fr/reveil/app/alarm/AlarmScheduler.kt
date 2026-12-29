@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import fr.reveil.app.domain.Format
 import fr.reveil.app.domain.NextOccurrence
 import fr.reveil.app.model.AppData
 import fr.reveil.app.model.Snooze
@@ -194,11 +195,17 @@ object AlarmScheduler {
         generic(ctx, ACTION_SW_SIGNAL, SW_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setBackup(ctx, nowMs + (nextElapsed - elapsed), it) }
     }
 
-    /** Fait apparaître la notification « prochain réveil » exactement 24 h avant l'alarme. */
+    /**
+     * Notification et widget « prochain réveil » : apparition 24 h avant l'alarme, puis réécriture à minuit,
+     * sinon « demain » resterait affiché le jour même.
+     */
     private fun scheduleRefresh(ctx: Context, data: AppData, now: ZonedDateTime) {
-        val nextAt = NextOccurrence.nextOverall(data, now)?.at?.toInstant()?.toEpochMilli()
-        val nowMs = System.currentTimeMillis()
-        val at = nextAt?.minus(24 * 3600_000L)?.takeIf { it > nowMs }
+        val next = NextOccurrence.nextOverall(data, now)?.at
+        val nowMs = now.toInstant().toEpochMilli()
+        val at = next?.let { n ->
+            listOfNotNull(n.toInstant().toEpochMilli() - 24 * 3600_000L, Format.nextLabelChange(n, now)?.toInstant()?.toEpochMilli())
+                .filter { it > nowMs }.minOrNull()
+        }
         if (at == null) { cancelGeneric(ctx, ACTION_REFRESH, REFRESH_CODE); return }
         generic(ctx, ACTION_REFRESH, REFRESH_CODE, PendingIntent.FLAG_UPDATE_CURRENT)?.let { setBackup(ctx, at + 1_000, it) }
     }

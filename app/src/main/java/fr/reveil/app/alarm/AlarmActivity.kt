@@ -4,6 +4,7 @@ import fr.reveil.app.ui.theme.SquircleShape
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.UserManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -28,18 +29,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.reveil.app.ui.theme.ReveilTheme
+import fr.reveil.app.data.CalendarSync
+import fr.reveil.app.data.DayEventsReader
+import fr.reveil.app.domain.DayAgenda
+import fr.reveil.app.domain.DayEvent
+import fr.reveil.app.ui.CalendarDot
 import fr.reveil.app.ui.SlideToStop
 import fr.reveil.app.ui.ringGradient
 import fr.reveil.app.reveil
@@ -54,6 +63,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.Icon
@@ -68,11 +80,15 @@ import fr.reveil.app.ui.theme.Navy
 import fr.reveil.app.ui.theme.Pink
 import fr.reveil.app.ui.theme.SoftGreen
 import fr.reveil.app.ui.theme.reduceMotion
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.Locale
 import fr.reveil.app.ui.theme.SoftRed
 import fr.reveil.app.ui.theme.Turquoise
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
@@ -109,6 +125,40 @@ class AlarmActivity : ComponentActivity() {
         AlarmService.send(this, AlarmService.ACTION_DISMISS)
     }
 }
+
+/** Les prochains événements du jour. Lus hors du fil principal : un agenda lent ou illisible ne gêne ni le son ni les boutons. */
+@Composable
+private fun RingAgenda(now: LocalDateTime) {
+    val ctx = LocalContext.current.applicationContext
+    val day = now.toLocalDate()
+    val events by produceState<List<DayEvent>?>(null, day) {
+        val s = ctx.reveil.store.data.value.settings
+        // Avant le premier déverrouillage, l'agenda est illisible : ne rien afficher plutôt que « Rien ».
+        value = if (!s.showDayOnRing || !CalendarSync.hasPermission(ctx) || !ctx.getSystemService(UserManager::class.java).isUserUnlocked) null
+        else withContext(Dispatchers.IO) { DayEventsReader.read(ctx, day, s.dayCalendars) }
+    }
+    val zone = ZoneId.systemDefault()
+    val left = DayAgenda.remaining(events ?: return, now.atZone(zone).toInstant().toEpochMilli())
+    val soft = Color.White.copy(alpha = 0.75f)
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (left.isEmpty()) Text("Rien à l'agenda aujourd'hui", Modifier.fillMaxWidth(), fontSize = 15.sp, color = soft, textAlign = TextAlign.Center)
+        left.take(RING_EVENTS).forEach { e ->
+            val started = Instant.ofEpochMilli(e.beginMs).atZone(zone).toLocalDate().isBefore(day)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CalendarDot(e.color)
+                Text(
+                    when { e.allDay -> "Jour"; started -> "Suite"; else -> DayAgenda.time(e.beginMs, zone) },
+                    Modifier.padding(start = 12.dp).widthIn(min = 56.dp), fontSize = 16.sp, color = soft, maxLines = 1,
+                )
+                Text(e.title, Modifier.weight(1f), fontSize = 16.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val more = left.size - RING_EVENTS
+        if (more > 0) Text("et $more autre${if (more > 1) "s" else ""}", Modifier.padding(start = 24.dp), fontSize = 14.sp, color = soft)
+    }
+}
+
+private const val RING_EVENTS = 3
 
 @Composable
 private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model.RingTheme, customHex: String, onStop: () -> Unit, onSnooze: () -> Unit) {
@@ -156,7 +206,10 @@ private fun RingScreen(state: AlarmService.RingState, theme: fr.reveil.app.model
                 now.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)).replaceFirstChar { it.uppercase() },
                 fontSize = 20.sp, color = SoftGreen,
             )
-            Spacer(Modifier.weight(1.3f))
+            // Zone souple : quelle que soit la longueur de l'agenda, les boutons gardent leur place.
+            Box(Modifier.weight(1.3f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
+                if (!state.isTimer && !state.isSignal) RingAgenda(now)
+            }
             if (state.canSnooze) {
                 Button(
                     onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onSnooze() },

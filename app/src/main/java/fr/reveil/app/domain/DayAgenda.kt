@@ -29,7 +29,8 @@ object DayAgenda {
 
     fun time(ms: Long, zone: ZoneId): String = Instant.ofEpochMilli(ms).atZone(zone).let { Format.minutes(it.hour * 60 + it.minute) }
 
-    private fun remaining(dayEvents: List<DayEvent>, nowMs: Long?) = dayEvents.filter { it.allDay || nowMs == null || it.endMs > nowMs }
+    /** Ce qui n'est pas encore terminé à [nowMs] (null = toute la journée). */
+    fun remaining(dayEvents: List<DayEvent>, nowMs: Long?) = dayEvents.filter { it.allDay || nowMs == null || it.endMs > nowMs }
 
     /** L'événement mis en avant par [summary] : le premier à heure fixe, sinon une journée entière. */
     fun next(dayEvents: List<DayEvent>, nowMs: Long?): DayEvent? = remaining(dayEvents, nowMs).let { l -> l.firstOrNull { !it.allDay } ?: l.firstOrNull() }

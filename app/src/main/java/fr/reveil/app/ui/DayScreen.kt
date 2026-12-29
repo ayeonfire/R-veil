@@ -126,6 +126,9 @@ fun DayScreen(data: AppData, vm: MainViewModel, initial: LocalDate, onBack: () -
             ToggleRow("Sur l'accueil", data.settings.showDayOnHome, subtitle = "Le prochain événement, sous le réveil") { v ->
                 vm.updateSettings { it.copy(showDayOnHome = v) }
             }
+            ToggleRow("Quand le réveil sonne", data.settings.showDayOnRing, subtitle = "Visible aussi téléphone verrouillé") { v ->
+                vm.updateSettings { it.copy(showDayOnRing = v) }
+            }
             if (state.granted) {
                 val calendars = remember(tick) { CalendarSync.listCalendars(ctx) }
                 val shown = data.settings.dayCalendars ?: calendars.filter { it.visible }.map { it.id }.toSet()

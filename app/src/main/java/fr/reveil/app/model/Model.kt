@@ -171,6 +171,8 @@ data class AppSettings(
     val ambiance: Ambiance = Ambiance.EPUREE,
     /** « Ma journée » sur l'accueil (affichage seulement, sans effet sur les réveils). */
     val showDayOnHome: Boolean = true,
+    /** Événements du jour sur l'écran de sonnerie, donc visibles téléphone verrouillé (affichage seulement). */
+    val showDayOnRing: Boolean = true,
     /** Agendas affichés dans « Ma journée » ; null = ceux visibles dans l'agenda du téléphone. Distinct de [calendarModes]. */
     val dayCalendars: Set<Long>? = null,
 )

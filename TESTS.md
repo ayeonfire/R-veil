@@ -55,6 +55,9 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 53 | Couleurs et choix des agendas | A `highlighted_event_matches_the_summary` + M : comparer avec Google Agenda |
 | 54 | Interrupteurs : écrasement pendant le mouvement | A `switch_thumb_squashes_only_while_moving` + M : fluide, et immobile si les animations sont coupées |
 | 55 | Le réveil le plus proche est en haut, même décalé ou relancé | A `closest_ring_comes_first_even_when_postponed` |
+| 56 | « demain » devient « aujourd'hui » à minuit | A `day_label_is_rewritten_at_midnight` + M : régler un réveil la veille, lire la notification le matin sans ouvrir l'appli |
+| 57 | Agenda sur l'écran de sonnerie | A `ring_screen_keeps_only_what_is_not_over` + M : téléphone verrouillé, événements visibles, boutons à leur place ; absent sur un minuteur ; option coupée → rien |
+| 58 | « Alarme dans … » dans la notification | M : le décompte avance, repliée, dépliée et écran verrouillé, en clair et en sombre ; les trois boutons restent |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

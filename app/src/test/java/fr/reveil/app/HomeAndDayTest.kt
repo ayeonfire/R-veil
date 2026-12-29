@@ -31,6 +31,20 @@ class HomeAndDayTest {
         assertTrue(DayAgenda.covers(ev("Garde", at(25, 22), at(26, 6)), LocalDate.of(2026, 12, 26), paris))
     }
 
+    @Test fun day_label_is_rewritten_at_midnight() {
+        val ring = at(29, 9)
+        assertEquals(at(28, 0), Format.nextLabelChange(ring, at(27, 20))) // devient « demain »
+        assertEquals(at(29, 0), Format.nextLabelChange(ring, at(28, 9))) // devient « aujourd'hui »
+        assertNull(Format.nextLabelChange(ring, at(29, 0)))
+        assertNull(Format.nextLabelChange(at(29, 0), at(28, 9))) // sonne à minuit pile : rien à réécrire avant
+        assertEquals("aujourd'hui", Format.dayLabel(ring.toLocalDate(), LocalDate.of(2026, 12, 29)))
+    }
+
+    @Test fun ring_screen_keeps_only_what_is_not_over() {
+        val l = listOf(ev("Fini", at(29, 7), at(29, 8)), ev("En cours", at(29, 8), at(29, 10)), ev("Repas", at(29, 12), at(29, 13)))
+        assertEquals(listOf("En cours", "Repas"), DayAgenda.remaining(l, at(29, 9).ms()).map { it.title })
+    }
+
     @Test fun agenda_summary_hides_what_is_over() {
         val l = listOf(ev("Repas", at(25, 12, 30), at(25, 16)), ev("Appel", at(25, 17), at(25, 18)), ev("Film", at(25, 20, 30), at(25, 22)))
         assertEquals("12:30 Repas, puis 2 événements", DayAgenda.summary(l, at(25, 9).ms(), paris))
