@@ -60,6 +60,7 @@ Les tests unitaires sont dans `app/src/test` et tournent dans la CI (`gradle tes
 | 58 | « Alarme dans … » dans la notification | M : le décompte avance, repliée, dépliée et écran verrouillé, en clair et en sombre ; les trois boutons restent |
 | 59 | Vérification du soir : rendez-vous trop tôt, jour muet, congés non répétés, avance puis retour | A `EveningCheckTest` + M : régler l'heure proche, créer un rendez-vous avant le réveil → notification ; « Réveil à … » → l'accueil l'affiche ; « Remettre à … » |
 | 60 | Raccourcis de minuteur sur l'icône | A `icon_shortcuts_offer_four_useful_durations`, `icon_shortcut_reuses_an_idle_timer_but_never_a_named_or_running_one` + M : appui long sur l'icône → minuteur lancé, notification visible, application non ouverte |
+| 61 | Test dans 1 min visible en notification | M : « Tester » → « Alarme dans 0:59 · Test » ; à la sonnerie, le vrai prochain réveil revient ; « Annuler le test » → rien ne sonne |
 
 ## Protocole manuel rapide (Realme)
 Paramètres › Faire sonner dans 1 min → verrouiller → doit afficher l'écran plein écran et sonner avec montée du volume.

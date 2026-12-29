@@ -28,6 +28,7 @@ object AlarmScheduler {
     const val ACTION_REFRESH = "fr.reveil.app.REFRESH"
     const val ACTION_SKIP_NEXT = "fr.reveil.app.SKIP_NEXT"
     const val ACTION_POSTPONE = "fr.reveil.app.POSTPONE"
+    const val ACTION_CANCEL_TEST = "fr.reveil.app.CANCEL_TEST"
     const val ACTION_MOVE = "fr.reveil.app.MOVE"
     const val ACTION_RESTORE = "fr.reveil.app.RESTORE"
     const val ACTION_SNOOZE_BACKUP = "fr.reveil.app.SNOOZE_BACKUP"
@@ -242,5 +243,16 @@ object AlarmScheduler {
         val at = System.currentTimeMillis() + delaySeconds * 1000L
         operation(ctx, TEST_ID, false, PendingIntent.FLAG_UPDATE_CURRENT) { putExtra(EXTRA_OCCURRENCE, at) }
             ?.let { setClock(ctx, at, it) }
+        showTest(ctx, at)
+    }
+
+    fun cancelTest(ctx: Context) {
+        cancel(ctx, TEST_ID, false)
+        showTest(ctx, 0)
+    }
+
+    /** Affichage seulement : un échec ici ne doit pas empêcher le test de sonner. */
+    fun showTest(ctx: Context, at: Long) {
+        runCatching { NextAlarmDisplay.refresh(ctx, ctx.reveil.store.update { it.copy(testAt = at) }) }
     }
 }

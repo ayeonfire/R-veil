@@ -26,6 +26,7 @@ class AlarmReceiver : BroadcastReceiver() {
             return
         }
         if (intent.action == AlarmScheduler.ACTION_POSTPONE) { AlarmSkip.target(intent)?.let { AlarmSkip.postpone(context, it) }; return }
+        if (intent.action == AlarmScheduler.ACTION_CANCEL_TEST) { AlarmScheduler.cancelTest(context); return }
         if (intent.action == AlarmScheduler.ACTION_MOVE) { Evening.move(context, intent); return }
         if (intent.action == AlarmScheduler.ACTION_RESTORE) { AlarmSkip.restore(context, intent); return }
         when (intent.action) {
@@ -57,7 +58,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 // Dernière vérification de l'agenda (congé ajouté tardivement). En cas de doute : on sonne.
                 val skip = id != AlarmScheduler.TEST_ID && skippedByCalendar(context, id, occurrence)
                 if (!skip) AlarmService.start(context, id, snoozeCount = 0)
-                if (id == AlarmScheduler.TEST_ID) return
+                if (id == AlarmScheduler.TEST_ID) { AlarmScheduler.showTest(context, 0); return }
                 val name = store.data.value.alarms.firstOrNull { it.id == id }?.label?.ifBlank { null } ?: "Alarme $id"
                 EventLog.add(context, if (skip) "Ignorée (agenda) : $name" else (if (backup) "Sonnerie (déclencheur de secours) : $name" else "Sonnerie : $name"))
                 store.update { d ->

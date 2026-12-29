@@ -17,6 +17,8 @@ import fr.reveil.app.model.AppData
 import fr.reveil.app.reveil
 import fr.reveil.app.ui.MainActivity
 import fr.reveil.app.widget.NextAlarmWidget
+import java.time.Instant
+import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
@@ -30,7 +32,11 @@ object NextAlarmDisplay {
         runCatching { NextAlarmWidget.updateAll(ctx, next) }.onFailure { Log.w("NextAlarm", "Widget", it) }
     }
 
-    private fun updateNotification(ctx: Context, data: AppData, next: NextOccurrence.Upcoming?) {
+    private fun updateNotification(ctx: Context, data: AppData, planned: NextOccurrence.Upcoming?) {
+        // Un test en attente s'affiche comme un vrai réveil s'il sonne avant lui.
+        val test = data.testAt.takeIf { it > System.currentTimeMillis() && (planned == null || it < planned.at.toInstant().toEpochMilli()) }
+        val next = if (test == null) planned
+        else NextOccurrence.Upcoming(Instant.ofEpochMilli(test).atZone(ZoneId.systemDefault()), AlarmScheduler.TEST_ID, "Test", false)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val within24h = next != null && next.at.toInstant().toEpochMilli() - System.currentTimeMillis() <= 24 * 3600_000L
         if (next == null || !within24h || !data.settings.showNextAlarm24h || !Notifications.canPost(ctx)) {
@@ -69,6 +75,10 @@ object NextAlarmDisplay {
         val t = RingTarget(next.alarmId, next.snoozed, atMs)
         fun action(title: String, pi: PendingIntent) =
             b.addAction(NotificationCompat.Action.Builder(0, title, pi).setAuthenticationRequired(true).build())
+        if (test != null) {
+            action("Annuler le test", broadcast(ctx, 26, AlarmScheduler.ACTION_CANCEL_TEST, t))
+            nm.notify(Notifications.ID_NEXT, b.build()); return
+        }
         action("Ignorer", broadcast(ctx, 21, AlarmScheduler.ACTION_SKIP_NEXT, t))
         action("+ ${AlarmSkip.POSTPONE_MINUTES} min", broadcast(ctx, 22, AlarmScheduler.ACTION_POSTPONE, t))
         if (data.alarms.any { it.id == next.alarmId }) action(

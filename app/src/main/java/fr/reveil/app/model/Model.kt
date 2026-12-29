@@ -237,6 +237,8 @@ data class AppData(
     val ringStats: List<RingStat> = emptyList(),
     /** Dernière raison d'un jour sans réveil annoncée le soir (non répétée tant qu'elle dure). */
     val silentTold: String = "",
+    /** Heure (epoch ms) du test « sonner dans … » en attente, pour l'afficher en notification ; 0 ou passée = aucun. */
+    val testAt: Long = 0,
 ) {
     companion object { const val CURRENT_VERSION = 1 }
 }

@@ -7,6 +7,7 @@ object Changelog {
         Entry("2.3", "29 déc. 2026", listOf(
             "Vérification du soir (20 h, réglable dans Sommeil et profils) : une notification si un rendez-vous du lendemain tombe trop tôt, avec un bouton pour avancer cette seule sonnerie.",
             "Même notification si aucun réveil ne sonnera le lendemain alors qu'un était prévu (férié, congé, réveil sauté).",
+            "« Tester : sonner dans 1 minute » affiche aussi la notification « Alarme dans… », avec « Annuler le test ».",
             "Appui long sur l'icône de l'application : lancer un minuteur sans l'ouvrir.",
         )),
         Entry("2.2", "29 déc. 2026", listOf(
