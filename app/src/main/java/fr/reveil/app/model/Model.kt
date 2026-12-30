@@ -162,6 +162,8 @@ data class AppSettings(
     val showNextAlarm24h: Boolean = true,
     /** Durées (secondes) des boutons « démarrage rapide » des minuteurs. */
     val quickTimers: List<Int> = listOf(60, 180, 300, 600, 900, 1800, 3600),
+    /** Durées (secondes) proposées en appui long sur l'icône ; null = choix automatique parmi [quickTimers]. */
+    val iconTimers: List<Int>? = null,
     val timerSound: SoundChoice = SoundChoice(),
     val swSound: SoundChoice = SoundChoice(SoundSource.BUNDLED, null, "Carillon intégré"),
     /** Signal sonore du chronomètre : 0 = aucun. */

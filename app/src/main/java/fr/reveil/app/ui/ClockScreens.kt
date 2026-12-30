@@ -28,6 +28,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -70,6 +71,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import fr.reveil.app.domain.TimerActions
 import fr.reveil.app.model.Ambiance
 import fr.reveil.app.ui.theme.LocalAmbiance
 import fr.reveil.app.ui.theme.shapeTint
@@ -177,6 +179,11 @@ fun TimerScreen(data: AppData, vm: MainViewModel, onSettings: () -> Unit, bottom
                 if (editQuick) Text("Touchez une durée pour la retirer, ou ajoutez la vôtre.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             item {
+                val s = data.settings
+                val chosen = TimerActions.shortcuts(s.quickTimers, s.iconTimers)
+                Section("Minuteurs sur l'icône", chosen.joinToString(", ") { fmtQuick(it) }.ifEmpty { "Aucun" }) { IconTimers(s.quickTimers, chosen, vm) }
+            }
+            item {
                 Section("Sonnerie des minuteurs", data.settings.timerSound.name ?: "Sonnerie d'alarme du téléphone") {
                     SoundChoiceEditor(data.settings.timerSound) { c -> vm.updateSettings { it.copy(timerSound = c) } }
                 }
@@ -195,6 +202,26 @@ fun fmtQuick(sec: Int): String = when {
     sec % 60 == 0 -> "${sec / 60} min"
     sec > 60 -> "${sec / 60} min ${sec % 60} s"
     else -> "$sec s"
+}
+
+/** Choix des durées proposées en appui long sur l'icône de l'application. */
+@Composable
+private fun IconTimers(quick: List<Int>, chosen: List<Int>, vm: MainViewModel) {
+    var adding by remember { mutableStateOf(false) }
+    val full = chosen.size >= TimerActions.MAX_SHORTCUTS
+    fun set(l: List<Int>) = vm.updateSettings { it.copy(iconTimers = l.distinct().sorted()) }
+    Text(
+        "Appui long sur l'icône de l'application pour les lancer. ${TimerActions.MAX_SHORTCUTS} au maximum" + if (full) " : retirez-en une pour en choisir une autre." else ".",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        (quick + chosen).distinct().sorted().forEach { sec ->
+            val on = sec in chosen
+            FilterChip(selected = on, enabled = on || !full, onClick = { set(if (on) chosen - sec else chosen + sec) }, label = { Text(fmtQuick(sec)) })
+        }
+    }
+    OutlinedButton(shape = ButtonShape, enabled = !full, onClick = { adding = true }) { Text("Autre durée") }
+    if (adding) DurationDialog(onDismiss = { adding = false }) { set(chosen + it); adding = false }
 }
 
 @Composable

@@ -4,6 +4,9 @@ object Changelog {
     data class Entry(val version: String, val date: String, val items: List<String>)
 
     val entries = listOf(
+        Entry("2.4", "30 déc. 2026", listOf(
+            "Minuteurs sur l'icône : choisissez les durées proposées en appui long (onglet Minuteur, « Minuteurs sur l'icône »).",
+        )),
         Entry("2.3", "29 déc. 2026", listOf(
             "Vérification du soir (20 h, réglable dans Sommeil et profils) : une notification si un rendez-vous du lendemain tombe trop tôt, avec un bouton pour avancer cette seule sonnerie.",
             "Même notification si aucun réveil ne sonnera le lendemain alors qu'un était prévu (férié, congé, réveil sauté).",

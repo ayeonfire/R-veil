@@ -18,10 +18,10 @@ import fr.reveil.app.reveil
 object TimerShortcuts {
     const val EXTRA_SECONDS = "seconds"
 
-    fun publish(ctx: Context, quick: List<Int>) {
+    fun publish(ctx: Context, seconds: List<Int>) {
         runCatching {
             val sm = ctx.getSystemService(ShortcutManager::class.java)
-            sm.dynamicShortcuts = TimerActions.shortcuts(quick).mapIndexed { i, sec ->
+            sm.dynamicShortcuts = seconds.mapIndexed { i, sec ->
                 ShortcutInfo.Builder(ctx, "timer-$sec")
                     .setShortLabel(fmtQuick(sec)).setLongLabel("Minuteur ${fmtQuick(sec)}")
                     .setIcon(Icon.createWithResource(ctx, R.mipmap.ic_launcher))

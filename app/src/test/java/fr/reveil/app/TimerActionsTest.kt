@@ -26,6 +26,12 @@ class TimerActionsTest {
         assertTrue(TimerActions.shortcuts(emptyList()).isEmpty())
     }
 
+    @Test fun chosen_icon_shortcuts_replace_the_automatic_ones() {
+        assertEquals(listOf(120, 420), TimerActions.shortcuts(listOf(60, 300), listOf(420, 120)))
+        assertTrue(TimerActions.shortcuts(listOf(60, 300), emptyList()).isEmpty()) // tout retirer est un choix
+        assertEquals(4, TimerActions.shortcuts(emptyList(), listOf(1, 2, 3, 4, 5)).size)
+    }
+
     @Test fun icon_shortcut_reuses_an_idle_timer_but_never_a_named_or_running_one() {
         val one = TimerActions.quickStart(idle, 60_000, now)
         assertEquals(2, one.timers.size); assertEquals(now + 60_000, one.timers[1].endsAt)

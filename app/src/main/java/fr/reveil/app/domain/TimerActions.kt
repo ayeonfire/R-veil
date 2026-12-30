@@ -25,8 +25,11 @@ object TimerActions {
         }
     }
 
-    /** Durées proposées en appui long sur l'icône (4 au plus, limite des lanceurs) : à partir de 5 min d'abord, puis les plus courtes. */
-    fun shortcuts(quick: List<Int>): List<Int> = quick.distinct().sorted().let { l -> (l.filter { it >= 300 } + l.filter { it < 300 }.reversed()).take(4).sorted() }
+    /** Au-delà, les lanceurs n'affichent plus les raccourcis. */
+    const val MAX_SHORTCUTS = 4
+
+    /** Durées proposées en appui long sur l'icône : celles choisies, sinon les durées rapides à partir de 5 min, puis les plus courtes. */
+    fun shortcuts(quick: List<Int>, chosen: List<Int>? = null): List<Int> = chosen?.distinct()?.sorted()?.take(MAX_SHORTCUTS) ?: quick.distinct().sorted().let { l -> (l.filter { it >= 300 } + l.filter { it < 300 }.reversed()).take(MAX_SHORTCUTS).sorted() }
 
     /** Lance un minuteur de cette durée, en reprenant s'il existe un minuteur identique, sans nom et à l'arrêt. */
     fun quickStart(d: AppData, ms: Long, now: Long): AppData {

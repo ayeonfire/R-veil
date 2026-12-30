@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fr.reveil.app.alarm.AlarmScheduler
 import fr.reveil.app.domain.NextOccurrence
+import fr.reveil.app.domain.TimerActions
 import fr.reveil.app.model.Ambiance
 import fr.reveil.app.model.AppData
 import fr.reveil.app.ui.theme.skyColors
@@ -73,7 +74,8 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(style, style)
                 onDispose { }
             }
-            LaunchedEffect(data.settings.quickTimers) { TimerShortcuts.publish(this@MainActivity, data.settings.quickTimers) }
+            val iconTimers = TimerActions.shortcuts(data.settings.quickTimers, data.settings.iconTimers)
+            LaunchedEffect(iconTimers) { TimerShortcuts.publish(this@MainActivity, iconTimers) }
             val reduce = remember { reduceMotion() }
             ReveilTheme(data.settings.theme, accentHex = data.settings.accentHex, bgHex = data.settings.bgHex, ambiance = data.settings.ambiance) {
                 CompositionLocalProvider(LocalReduceMotion provides reduce) { App(vm, data, openAlarm, openTab) { openAlarm = null; openTab = null } }
